@@ -164,7 +164,7 @@ describe("Unit A HTTP contract", () => {
     await harness.env.DB.batch([
       harness.env.DB.prepare(
         "INSERT INTO occupations (id, name, monthly_salary_yen, created_at) VALUES (?, ?, ?, ?)",
-      ).bind("occupation-request", "経理", 120000, createdAt),
+      ).bind("occupation-request", "経理", 140000, createdAt),
       harness.env.DB.prepare(
         "INSERT INTO employees (id, tenant_id, occupation_id, name, created_at) VALUES (?, ?, ?, ?, ?)",
       ).bind(
@@ -180,7 +180,7 @@ describe("Unit A HTTP contract", () => {
         "contract-request",
         "tenant-a",
         "employee-request",
-        120000,
+        140000,
         createdAt,
         null,
       ),

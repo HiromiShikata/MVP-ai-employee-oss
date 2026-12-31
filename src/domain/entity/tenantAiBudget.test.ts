@@ -17,15 +17,15 @@ import {
 describe("tenantAiBudgetStateOf", () => {
   it("reports the cap as reached from the usage at the cap onward", () => {
     const cases = [
-      { usedYen: 68999, expected: false },
-      { usedYen: 69000, expected: true },
-      { usedYen: 70000, expected: true },
+      { usedYen: 71999, expected: false },
+      { usedYen: 72000, expected: true },
+      { usedYen: 70000, expected: false },
     ];
     expect(
       cases.map((testCase) => ({
         usedYen: testCase.usedYen,
         capReached: tenantAiBudgetStateOf({
-          monthlyCapYen: 69000,
+          monthlyCapYen: 72000,
           usedYen: testCase.usedYen,
         }).capReached,
       })),
@@ -41,16 +41,16 @@ describe("tenantAiBudgetStateOf", () => {
 describe("benefitChargedFeeYen", () => {
   it("charges half the monthly salary for the first three months and the full amount after", () => {
     const cases = [
-      { monthIndex: 1, expected: 60000 },
-      { monthIndex: 2, expected: 60000 },
-      { monthIndex: 3, expected: 60000 },
-      { monthIndex: 4, expected: 120000 },
+      { monthIndex: 1, expected: 70000 },
+      { monthIndex: 2, expected: 70000 },
+      { monthIndex: 3, expected: 70000 },
+      { monthIndex: 4, expected: 140000 },
     ];
     expect(
       cases.map((testCase) => ({
         monthIndex: testCase.monthIndex,
         fee: benefitChargedFeeYen({
-          monthlySalaryYen: 120000,
+          monthlySalaryYen: 140000,
           monthIndex: testCase.monthIndex,
         }),
       })),
@@ -76,11 +76,11 @@ describe("benefitDeficitTotalYen", () => {
 });
 
 describe("shouldNotifyBenefitDeficit", () => {
-  it("notifies the operator from 1,500,000 yen of deficit onward", () => {
-    expect(BENEFIT_DEFICIT_NOTIFY_YEN).toBe(1500000);
+  it("notifies the operator from 1,800,000 yen of deficit onward", () => {
+    expect(BENEFIT_DEFICIT_NOTIFY_YEN).toBe(1800000);
     const cases = [
-      { totalYen: 1499999, expected: false },
-      { totalYen: 1500000, expected: true },
+      { totalYen: 1799999, expected: false },
+      { totalYen: 1800000, expected: true },
     ];
     expect(
       cases.map((testCase) => ({
@@ -98,7 +98,7 @@ describe("shouldNotifyBenefitDeficit", () => {
 
 describe("tenant benefit calendar", () => {
   it("defines the capped benefit and inclusive three-month end", () => {
-    expect(BENEFIT_MONTHLY_CAP_YEN).toBe(69000);
+    expect(BENEFIT_MONTHLY_CAP_YEN).toBe(72000);
     expect(BENEFIT_TENANT_LIMIT).toBe(10);
     expect(benefitEndMonth("2027-01")).toBe("2027-03");
     expect(benefitEndMonth("2027-11")).toBe("2028-01");

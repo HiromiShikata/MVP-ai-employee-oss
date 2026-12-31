@@ -8,12 +8,12 @@ const contract: EmployeeContractView = {
   employeeId: "employee-1",
   employeeName: "オープン系エンジニア 1",
   occupationName: "オープン系エンジニア",
-  monthlySalaryYen: 120000,
+  monthlySalaryYen: 140000,
   startedAt: "2026-12-01T00:00:00.000Z",
   endedAt: null,
   state: "active",
   retrievableUntil: null,
-  invoices: [{ month: "2026-12", amountYen: 120000, status: "unpaid" }],
+  invoices: [{ month: "2026-12", amountYen: 140000, status: "unpaid" }],
 };
 
 const meta = {

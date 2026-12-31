@@ -14,15 +14,15 @@ export const Default: Story = {
   args: {
     tenants: [
       {
-        id: "umino",
-        name: "海野制作株式会社",
+        id: "demo-tenant",
+        name: "星川工房株式会社",
         status: "active",
         userCount: 2,
         createdAt: "2026-12-26T00:00:00.000Z",
       },
       {
         id: "harbor",
-        name: "港町商事株式会社",
+        name: "青空商会株式会社",
         status: "active",
         userCount: 6,
         createdAt: "2026-12-18T00:00:00.000Z",
@@ -37,15 +37,15 @@ export const WithBenefit: Story = {
   args: {
     tenants: [
       {
-        id: "umino",
-        name: "海野制作株式会社",
+        id: "demo-tenant",
+        name: "星川工房株式会社",
         status: "active",
         userCount: 2,
         createdAt: "2026-12-26T00:00:00.000Z",
       },
       {
         id: "harbor",
-        name: "港町商事株式会社",
+        name: "青空商会株式会社",
         status: "active",
         userCount: 6,
         createdAt: "2026-12-18T00:00:00.000Z",

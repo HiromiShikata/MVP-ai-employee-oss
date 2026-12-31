@@ -47,7 +47,7 @@ describe("task and customer consultation D1 repositories", {
       ).bind("tenant-b", "Tenant B", createdAt),
       harness.env.DB.prepare(
         "INSERT INTO occupations (id, name, monthly_salary_yen, created_at) VALUES (?, ?, ?, ?)",
-      ).bind("occupation-a", "Occupation A", 120000, createdAt),
+      ).bind("occupation-a", "Occupation A", 140000, createdAt),
       harness.env.DB.prepare(
         "INSERT INTO task_types (id, occupation_id, name, created_at) VALUES (?, ?, ?, ?)",
       ).bind("task-type-a", "occupation-a", "不具合を直す", createdAt),
@@ -291,7 +291,7 @@ describe("task and customer consultation D1 repositories", {
     await harness.env.DB.prepare(
       "INSERT INTO employee_contracts (id, tenant_id, employee_id, monthly_salary_yen, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?)",
     )
-      .bind("contract-a", "tenant-a", "employee-a", 120000, createdAt, null)
+      .bind("contract-a", "tenant-a", "employee-a", 140000, createdAt, null)
       .run();
 
     const employees = new D1EmployeeRepository(harness.env.DB);

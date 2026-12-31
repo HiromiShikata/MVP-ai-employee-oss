@@ -530,7 +530,7 @@ export function seedTaskRunnerWorld(
     id: input.employeeId,
     tenantId: input.tenantId,
     organizationIds: ["org-1"],
-    monthlySalaryYen: 120000,
+    monthlySalaryYen: 140000,
   });
   input.taskIds.forEach((taskId, index) => {
     repository.tasks.set(taskId, {

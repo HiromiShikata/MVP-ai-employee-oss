@@ -59,7 +59,7 @@ afterEach(() => cleanup());
 
 describe("organization import and tenant settings", () => {
   it("uses 会社の設定 as the tenant settings heading", () => {
-    resourceData.current.set("/api/settings", { name: "海野制作株式会社" });
+    resourceData.current.set("/api/settings", { name: "星川工房株式会社" });
 
     render(<TenantSettingsPage />);
 

@@ -39,8 +39,8 @@ export const storyOrganizations: Organization[] = [storyOrganization];
 
 export const storyMember: UserSummary = {
   id: "sato",
-  name: "佐藤美咲",
-  email: "sato.misaki@example.com",
+  name: "伊藤彩",
+  email: "aya.ito@example.test",
   status: "active",
   roles: [],
   organizations: [{ id: "dev", name: "開発事業部", isPrimary: true }],
@@ -50,8 +50,8 @@ export const storyMember: UserSummary = {
 export const storyUsers: UserSummary[] = [
   {
     id: "yamada",
-    name: "山田花子",
-    email: "yamada@example.com",
+    name: "高橋健一",
+    email: "kenichi.takahashi@example.test",
     status: "active",
     roles: [{ id: "owner", name: "Owner" }],
     organizations: [],
@@ -62,10 +62,10 @@ export const storyUsers: UserSummary[] = [
 
 export const storyOwner: Actor = {
   id: "yamada",
-  name: "山田花子",
-  email: "yamada@example.com",
-  tenantId: "umino",
-  tenantName: "海野制作株式会社",
+  name: "高橋健一",
+  email: "kenichi.takahashi@example.test",
+  tenantId: "demo-tenant",
+  tenantName: "星川工房株式会社",
   isSuperAdmin: false,
   isOwner: true,
   permissions: [],
@@ -74,7 +74,7 @@ export const storyOwner: Actor = {
 export const storyNotifications: UserNotification[] = [
   {
     id: "accepted",
-    message: "佐藤美咲 さんが招待を受け付けました",
+    message: "伊藤彩 さんが招待を受け付けました",
     readAt: null,
     createdAt: "2026-12-26T01:00:00.000Z",
   },
@@ -83,7 +83,7 @@ export const storyNotifications: UserNotification[] = [
 export const storyTasks: TaskListItem[] = [
   {
     id: "task-1",
-    tenantId: "umino",
+    tenantId: "demo-tenant",
     employeeId: "employee-1",
     organizationId: "dev",
     taskTypeId: null,
@@ -106,7 +106,7 @@ export const storyTasks: TaskListItem[] = [
   },
   {
     id: "task-2",
-    tenantId: "umino",
+    tenantId: "demo-tenant",
     employeeId: "employee-1",
     organizationId: "dev",
     taskTypeId: null,
@@ -129,7 +129,7 @@ export const storyTasks: TaskListItem[] = [
   },
   {
     id: "task-3",
-    tenantId: "umino",
+    tenantId: "demo-tenant",
     employeeId: "employee-1",
     organizationId: "dev",
     taskTypeId: null,
@@ -152,7 +152,7 @@ export const storyTasks: TaskListItem[] = [
   },
   {
     id: "task-4",
-    tenantId: "umino",
+    tenantId: "demo-tenant",
     employeeId: "employee-2",
     organizationId: "dev",
     taskTypeId: null,

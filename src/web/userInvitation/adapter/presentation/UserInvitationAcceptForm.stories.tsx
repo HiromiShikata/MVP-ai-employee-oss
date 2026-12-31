@@ -12,9 +12,9 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   args: {
     invitation: {
-      email: "sato.misaki@example.com",
-      name: "佐藤美咲",
-      tenantName: "海野制作株式会社",
+      email: "aya.ito@example.test",
+      name: "伊藤彩",
+      tenantName: "星川工房株式会社",
     },
     pending: false,
     failure: null,

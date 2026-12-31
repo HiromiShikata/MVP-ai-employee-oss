@@ -20,7 +20,7 @@ describe("AI employee D1 invariants", { timeout: 60000 }, () => {
       ).bind("tenant-a", "Tenant A", new Date().toISOString()),
       harness.env.DB.prepare(
         "INSERT INTO occupations (id, name, monthly_salary_yen, created_at) VALUES (?, ?, ?, ?)",
-      ).bind("occupation-a", "Occupation A", 120000, new Date().toISOString()),
+      ).bind("occupation-a", "Occupation A", 140000, new Date().toISOString()),
       harness.env.DB.prepare(
         "INSERT INTO employees (id, tenant_id, occupation_id, name, created_at) VALUES (?, ?, ?, ?, ?)",
       ).bind(
@@ -148,7 +148,7 @@ describe("AI employee D1 invariants", { timeout: 60000 }, () => {
       ).bind("tenant-a", "Tenant A", new Date().toISOString()),
       harness.env.DB.prepare(
         "INSERT INTO occupations (id, name, monthly_salary_yen, created_at) VALUES (?, ?, ?, ?)",
-      ).bind("occupation-a", "Occupation A", 120000, new Date().toISOString()),
+      ).bind("occupation-a", "Occupation A", 140000, new Date().toISOString()),
       harness.env.DB.prepare(
         "INSERT INTO employees (id, tenant_id, occupation_id, name, created_at) VALUES (?, ?, ?, ?, ?)",
       ).bind(

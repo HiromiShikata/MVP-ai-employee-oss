@@ -31,7 +31,7 @@ describe("D1 operator cost repository", { timeout: 60000 }, () => {
       .bind(
         "occupation-operator-cost",
         "Operator cost occupation",
-        300000,
+        280000,
         fromIso,
       )
       .run();

@@ -28,7 +28,7 @@ describe("D1 task runner repository", { timeout: 60000 }, () => {
       .prepare(
         "INSERT INTO occupations (id, name, monthly_salary_yen, created_at) VALUES (?, ?, ?, ?)",
       )
-      .bind("occupation-runner", "Runner occupation", 120000, createdAt)
+      .bind("occupation-runner", "Runner occupation", 140000, createdAt)
       .run();
     await db
       .prepare(
@@ -266,7 +266,7 @@ describe("D1 task runner repository", { timeout: 60000 }, () => {
     await repository.saveTenantBenefit(
       {
         tenantId,
-        monthlyCapYen: 69000,
+        monthlyCapYen: 72000,
         benefitProgram: "venueHalfMonthly",
         startMonth: "2027-01",
         endMonth: "2027-03",
@@ -275,7 +275,7 @@ describe("D1 task runner repository", { timeout: 60000 }, () => {
     );
     expect(await repository.findTenantBudget(tenantId)).toEqual({
       tenantId,
-      monthlyCapYen: 69000,
+      monthlyCapYen: 72000,
       benefitProgram: "venueHalfMonthly",
       startMonth: "2027-01",
       endMonth: "2027-03",

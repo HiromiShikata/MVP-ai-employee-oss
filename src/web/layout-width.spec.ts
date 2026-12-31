@@ -112,7 +112,7 @@ for (const storyId of appLayoutStories) {
     await page.goto(`/iframe.html?id=${storyId}&viewMode=story`);
     await page.waitForSelector("#storybook-root > *");
 
-    for (const name of ["海野制作株式会社", "AI社員"]) {
+    for (const name of ["星川工房株式会社", "AI社員"]) {
       const element = page.getByText(name, { exact: true });
       await expect(element).toBeVisible();
       const dimensions = await element.evaluate((node) => ({

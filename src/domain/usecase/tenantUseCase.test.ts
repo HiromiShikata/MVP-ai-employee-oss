@@ -5,7 +5,7 @@ import { tenantCreate } from "@/domain/usecase/tenantUseCase";
 
 const admin: Actor = {
   id: "operator",
-  name: "山田花子",
+  name: "高橋健一",
   email: "operator@example.test",
   tenantId: null,
   tenantName: null,
@@ -16,7 +16,7 @@ const admin: Actor = {
 const user: Actor = {
   ...admin,
   tenantId: "tenant",
-  tenantName: "海野制作株式会社",
+  tenantName: "星川工房株式会社",
   isSuperAdmin: false,
   isOwner: true,
 };
@@ -31,7 +31,7 @@ function memoryDependencies() {
     tenants: {
       createWithOwner: async () => ({
         id: "tenant-id",
-        name: "海野制作株式会社",
+        name: "星川工房株式会社",
       }),
     },
     userInvitations: {
@@ -46,11 +46,11 @@ describe("tenantCreate", () => {
   it("mails the Owner a seven-day invitation and does not return its token", async () => {
     const memory = memoryDependencies();
     const result = await tenantCreate(memory.dependencies, admin, {
-      name: "海野制作株式会社",
-      ownerName: "山田花子",
+      name: "星川工房株式会社",
+      ownerName: "高橋健一",
       ownerEmail: "owner@example.test",
     });
-    expect(result).toMatchObject({ name: "海野制作株式会社" });
+    expect(result).toMatchObject({ name: "星川工房株式会社" });
     expect(result).not.toHaveProperty("invitationPath");
     expect(result).not.toHaveProperty("token");
     expect(memory.invitations).toHaveLength(1);
@@ -61,13 +61,13 @@ describe("tenantCreate", () => {
   });
 
   it.each([
-    { name: "", ownerName: "山田花子", ownerEmail: "owner@example.test" },
+    { name: "", ownerName: "高橋健一", ownerEmail: "owner@example.test" },
     {
-      name: "海野制作株式会社",
+      name: "星川工房株式会社",
       ownerName: "",
       ownerEmail: "owner@example.test",
     },
-    { name: "海野制作株式会社", ownerName: "山田花子", ownerEmail: "invalid" },
+    { name: "星川工房株式会社", ownerName: "高橋健一", ownerEmail: "invalid" },
   ])("keeps validation errors", async (input) => {
     await expect(
       tenantCreate(memoryDependencies().dependencies, admin, input),
@@ -79,15 +79,15 @@ describe("tenantCreate", () => {
     memory.dependencies.users.findByEmail = async () => ({ id: "existing" });
     await expect(
       tenantCreate(memory.dependencies, admin, {
-        name: "海野制作株式会社",
-        ownerName: "山田花子",
+        name: "星川工房株式会社",
+        ownerName: "高橋健一",
         ownerEmail: "owner@example.test",
       }),
     ).rejects.toMatchObject({ kind: "conflict" });
     await expect(
       tenantCreate(memoryDependencies().dependencies, user, {
-        name: "海野制作株式会社",
-        ownerName: "山田花子",
+        name: "星川工房株式会社",
+        ownerName: "高橋健一",
         ownerEmail: "owner@example.test",
       }),
     ).rejects.toMatchObject({ kind: "forbidden" });

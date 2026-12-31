@@ -51,7 +51,7 @@ describe("customer-facing task result passed-only contract", {
     await harness.env.DB.batch([
       harness.env.DB.prepare(
         "INSERT INTO occupations (id, name, monthly_salary_yen, created_at) VALUES (?, ?, ?, ?)",
-      ).bind("occupation-a", "Analyst", 120000, now),
+      ).bind("occupation-a", "Analyst", 140000, now),
       harness.env.DB.prepare(
         "INSERT INTO organizations (id, tenant_id, name, code, parent_organization_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
       ).bind("org-a", "tenant-a", "Organization A", "org-a", null, now),
@@ -60,7 +60,7 @@ describe("customer-facing task result passed-only contract", {
       ).bind("employee-a", "tenant-a", "occupation-a", "Employee A", now),
       harness.env.DB.prepare(
         "INSERT INTO employee_contracts (id, tenant_id, employee_id, monthly_salary_yen, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?)",
-      ).bind("contract-a", "tenant-a", "employee-a", 120000, now, null),
+      ).bind("contract-a", "tenant-a", "employee-a", 140000, now, null),
       harness.env.DB.prepare(
         "INSERT INTO employee_organizations (id, tenant_id, employee_id, organization_id) VALUES (?, ?, ?, ?)",
       ).bind("employee-organization-a", "tenant-a", "employee-a", "org-a"),

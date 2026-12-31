@@ -23,7 +23,7 @@ describe("task search, context and consultation inbox D1 visibility", {
       harness.env.DB.prepare(sql).bind(...binds);
     const statements: D1PreparedStatement[] = [
       run(
-        "INSERT INTO occupations (id, name, monthly_salary_yen, created_at) VALUES ('occupation-a', 'Occupation A', 120000, ?)",
+        "INSERT INTO occupations (id, name, monthly_salary_yen, created_at) VALUES ('occupation-a', 'Occupation A', 140000, ?)",
         at(0),
       ),
     ];

@@ -8,7 +8,7 @@ import {
 } from "@/test/harness";
 
 const password = "Password-123";
-const names = { company: "海野制作株式会社", person: "山田花子" };
+const names = { company: "星川工房株式会社", person: "高橋健一" };
 
 async function login(harness: TestHarness, email: string): Promise<string> {
   const response = await harness.request("/api/auth/login", {
@@ -118,7 +118,7 @@ describe("operator HTTP contract", () => {
     expect(message.status).toBe(404);
     const occupation = await harness.request(
       "/api/operator/occupations",
-      json("POST", { name: "経理", monthlySalaryYen: 300000 }, cookie),
+      json("POST", { name: "経理", monthlySalaryYen: 280000 }, cookie),
     );
     expect(occupation.status).toBe(200);
     expect((await occupation.json()).id).toEqual(expect.any(String));
@@ -182,7 +182,7 @@ describe("operator HTTP contract", () => {
         .prepare(
           "INSERT INTO occupations (id, name, monthly_salary_yen, created_at) VALUES (?, ?, ?, ?)",
         )
-        .bind("occupation-consultation", "経理", 300000, createdAt),
+        .bind("occupation-consultation", "経理", 280000, createdAt),
       database
         .prepare(
           "INSERT INTO task_types (id, occupation_id, name, created_at) VALUES (?, ?, ?, ?)",
@@ -356,7 +356,7 @@ describe("operator HTTP contract", () => {
     const cookie = await login(harness, "operator@example.test");
     const created = await harness.request(
       "/api/operator/occupations",
-      json("POST", { name: "経理", monthlySalaryYen: 300000 }, cookie),
+      json("POST", { name: "経理", monthlySalaryYen: 280000 }, cookie),
     );
     expect(created.status).toBe(200);
     const occupationId = (await created.json()).id as string;
@@ -382,7 +382,7 @@ describe("operator HTTP contract", () => {
         {
           id: occupationId,
           name: "経理",
-          monthlySalaryYen: 300000,
+          monthlySalaryYen: 280000,
           taskTypes: [
             {
               id: taskTypeId,
@@ -397,7 +397,7 @@ describe("operator HTTP contract", () => {
       (
         await harness.request(
           `/api/operator/occupations/${occupationId}`,
-          json("PUT", { name: "総務", monthlySalaryYen: 350000 }, cookie),
+          json("PUT", { name: "総務", monthlySalaryYen: 320000 }, cookie),
         )
       ).status,
     ).toBe(204);
@@ -421,7 +421,7 @@ describe("operator HTTP contract", () => {
         {
           id: occupationId,
           name: "総務",
-          monthlySalaryYen: 350000,
+          monthlySalaryYen: 320000,
           taskTypes: [
             { id: taskTypeId, name: "月次確認", checks: ["更新した検査"] },
           ],

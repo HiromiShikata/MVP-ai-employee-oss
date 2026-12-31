@@ -12,7 +12,7 @@ const items = [
     question: "部署の一覧の検査は、どこまで確かめますか",
     employeeName: "AI社員 1",
     employeeId: "employee-1",
-    employeePhotoKey: "tenants/umino/employees/employee-1/photo",
+    employeePhotoKey: "tenants/demo-tenant/employees/employee-1/photo",
     occupationName: "オープン系エンジニア",
     answeredAt: null,
     createdAt: "2026-12-30T01:00:00.000Z",
@@ -50,7 +50,7 @@ const meta = {
         waiting={items[0]}
         consultation={{
           id: "consult-1",
-          tenantId: "umino",
+          tenantId: "demo-tenant",
           taskId: "task-3",
           question: "部署の一覧の検査は、どこまで確かめますか",
           answer: null,
@@ -59,7 +59,7 @@ const meta = {
         options={[
           {
             id: "option-a",
-            tenantId: "umino",
+            tenantId: "demo-tenant",
             customerConsultationId: "consult-1",
             label: "表示の確認だけにする",
             effect: "今日中に終わります",

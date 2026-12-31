@@ -11,8 +11,8 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   args: {
-    name: "山田花子",
-    email: "yamada@example.com",
+    name: "高橋健一",
+    email: "kenichi.takahashi@example.test",
     pending: false,
     failure: null,
     message: null,

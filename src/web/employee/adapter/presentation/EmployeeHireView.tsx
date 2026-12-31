@@ -243,7 +243,7 @@ export function EmployeeHireView({
         ))}
       </ul>
       <p className="text-sm text-secondary">
-        社員は27歳・業界経験5年・大阪の転職者の当社計算。税抜
+        社員は27歳・業界経験5年・架空都市の転職者の当社計算。税抜
       </p>
     </>
   );

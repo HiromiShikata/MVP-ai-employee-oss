@@ -184,7 +184,7 @@ describe("foundation behavior contract", { timeout: 60000 }, () => {
     expect(await success.json()).toMatchObject({
       benefit: {
         tenantId: "tenant-a",
-        monthlyCapYen: 69000,
+        monthlyCapYen: 72000,
         startMonth: "2027-01",
         endMonth: "2027-03",
       },

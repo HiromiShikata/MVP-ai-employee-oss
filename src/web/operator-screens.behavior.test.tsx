@@ -46,7 +46,7 @@ import { TenantListPage } from "./tenant";
 
 const admin = {
   id: "operator",
-  name: "山田花子",
+  name: "高橋健一",
   email: "operator@example.test",
   tenantId: null,
   tenantName: null,
@@ -57,7 +57,7 @@ const admin = {
 const tenantUser = {
   ...admin,
   tenantId: "tenant",
-  tenantName: "海野制作株式会社",
+  tenantName: "星川工房株式会社",
   isSuperAdmin: false,
   isOwner: true,
 } as unknown as Actor;
@@ -76,7 +76,7 @@ describe("operator screens", () => {
       items: [
         {
           id: "consultation-1",
-          tenantName: "海野制作株式会社",
+          tenantName: "星川工房株式会社",
           occupationName: "経理",
           taskTitle: "請求書を確認",
           reason: "decisionNeeded",
@@ -86,7 +86,7 @@ describe("operator screens", () => {
     });
     resources.set("/api/operator/consultations/consultation-1", {
       id: "consultation-1",
-      tenantName: "海野制作株式会社",
+      tenantName: "星川工房株式会社",
       occupationName: "経理",
       taskTitle: "請求書を確認",
       reason: "decisionNeeded",
@@ -122,7 +122,7 @@ describe("operator screens", () => {
     resources.set("/api/operator/consultations", { items: [] });
     resources.set("/api/operator/consultations/consultation-1", {
       id: "consultation-1",
-      tenantName: "海野制作株式会社",
+      tenantName: "星川工房株式会社",
       occupationName: "経理",
       taskTitle: "請求書を確認",
       reason: null,
@@ -153,7 +153,7 @@ describe("operator screens", () => {
     resources.set("/api/operator/consultations", { items: [] });
     resources.set("/api/operator/consultations/consultation-1", {
       id: "consultation-1",
-      tenantName: "海野制作株式会社",
+      tenantName: "星川工房株式会社",
       occupationName: "経理",
       taskTitle: "請求書を確認",
       reason: null,
@@ -189,12 +189,12 @@ describe("operator screens", () => {
       tenants: [
         {
           tenantId: "tenant",
-          tenantName: "海野制作株式会社",
+          tenantName: "星川工房株式会社",
           costYen: 0,
-          monthlyCapYen: 69000,
+          monthlyCapYen: 72000,
         },
       ],
-      benefitDeficitTotalYen: 1500000,
+      benefitDeficitTotalYen: 1800000,
       notices: [
         {
           kind: "benefitDeficitReached",
@@ -206,7 +206,7 @@ describe("operator screens", () => {
     expect(
       (
         screen.getByLabelText(
-          "海野制作株式会社の上限（円）",
+          "星川工房株式会社の上限（円）",
         ) as HTMLInputElement
       ).disabled,
     ).toBe(true);
@@ -217,7 +217,7 @@ describe("operator screens", () => {
     resources.set("/api/operator/consultations", { items: [] });
     resources.set("/api/operator/consultations/consultation-1", {
       id: "consultation-1",
-      tenantName: "海野制作株式会社",
+      tenantName: "星川工房株式会社",
       occupationName: "経理",
       taskTitle: "請求書を確認",
       reason: null,
@@ -251,7 +251,7 @@ describe("operator screens", () => {
         {
           id: "occupation",
           name: "経理",
-          monthlySalaryYen: 300000,
+          monthlySalaryYen: 280000,
           taskTypes: [
             { id: "task-type", name: "請求書確認", checks: ["金額"] },
           ],
@@ -270,12 +270,12 @@ describe("operator screens", () => {
       employees: [
         {
           employeeId: "employee",
-          employeeName: "山田花子",
+          employeeName: "高橋健一",
           tenantId: "tenant",
-          tenantName: "海野制作株式会社",
+          tenantName: "星川工房株式会社",
           occupationName: "経理",
           costYen: 82000,
-          monthlySalaryYen: 100000,
+          monthlySalaryYen: 110000,
           ratio: 0.82,
           overThreshold: true,
           causeTasks: [
@@ -291,12 +291,12 @@ describe("operator screens", () => {
       tenants: [
         {
           tenantId: "tenant",
-          tenantName: "海野制作株式会社",
+          tenantName: "星川工房株式会社",
           costYen: 82000,
-          monthlyCapYen: 69000,
+          monthlyCapYen: 72000,
         },
       ],
-      benefitDeficitTotalYen: 1500000,
+      benefitDeficitTotalYen: 1800000,
       notices: [
         {
           kind: "benefitDeficitReached",
@@ -311,11 +311,11 @@ describe("operator screens", () => {
     expect(screen.getByText("請求書確認")).toBeTruthy();
     expect(screen.getByText("知らせ")).toBeTruthy();
     expect(screen.getByText("特典の赤字の合計が基準に達しました")).toBeTruthy();
-    expect(screen.getByText("1,500,000円")).toBeTruthy();
+    expect(screen.getByText("1,800,000円")).toBeTruthy();
     const salary = screen.getByLabelText(
-      "山田花子の月給（円）",
+      "高橋健一の月給（円）",
     ) as HTMLInputElement;
-    expect(salary.value).toBe("100000");
+    expect(salary.value).toBe("110000");
     fireEvent.change(salary, { target: { value: "200000" } });
     fireEvent.click(screen.getByRole("button", { name: "月給を直す" }));
     expect(apiRequest).toHaveBeenCalledWith(
@@ -324,14 +324,14 @@ describe("operator screens", () => {
       { monthlySalaryYen: 200000 },
     );
     await vi.waitFor(() => expect(reload).toHaveBeenCalled());
-    expect(screen.getByLabelText("海野制作株式会社の上限（円）")).toBeTruthy();
+    expect(screen.getByLabelText("星川工房株式会社の上限（円）")).toBeTruthy();
     expect(
       (
         screen.getByLabelText(
-          "海野制作株式会社の上限（円）",
+          "星川工房株式会社の上限（円）",
         ) as HTMLInputElement
       ).value,
-    ).toBe("69,000円");
+    ).toBe("72,000円");
   });
 
   it("saves the selected AI from each employee cost row and reloads the report", async () => {
@@ -340,12 +340,12 @@ describe("operator screens", () => {
       employees: [
         {
           employeeId: "employee",
-          employeeName: "山田花子",
+          employeeName: "高橋健一",
           tenantId: "tenant",
-          tenantName: "海野制作株式会社",
+          tenantName: "星川工房株式会社",
           occupationName: "経理",
           costYen: 82000,
-          monthlySalaryYen: 100000,
+          monthlySalaryYen: 110000,
           ratio: 0.82,
           overThreshold: true,
           aiModel: "gpt-6-luna",
@@ -359,7 +359,7 @@ describe("operator screens", () => {
     render(<OperatorCostPage />);
 
     const select = screen.getByLabelText(
-      "山田花子の使う AI",
+      "高橋健一の使う AI",
     ) as HTMLSelectElement;
     expect(select.value).toBe("gpt-6-luna");
     expect(screen.getByRole("option", { name: "自動" })).toBeTruthy();
@@ -406,7 +406,7 @@ describe("operator screens", () => {
       items: [
         {
           id: "tenant",
-          name: "海野制作株式会社",
+          name: "星川工房株式会社",
           status: "active",
           userCount: 1,
           createdAt: new Date().toISOString(),
@@ -417,8 +417,8 @@ describe("operator screens", () => {
       benefit: null,
     });
     render(<TenantListPage />);
-    expect(await screen.findByText("海野制作株式会社")).toBeTruthy();
-    const startMonth = screen.getByLabelText("海野制作株式会社の特典開始月");
+    expect(await screen.findByText("星川工房株式会社")).toBeTruthy();
+    const startMonth = screen.getByLabelText("星川工房株式会社の特典開始月");
     fireEvent.change(startMonth, { target: { value: "2027-01" } });
     fireEvent.click(screen.getByRole("button", { name: "特典を付ける" }));
     await vi.waitFor(() =>
@@ -435,7 +435,7 @@ describe("operator screens", () => {
       items: [
         {
           id: "tenant",
-          name: "海野制作株式会社",
+          name: "星川工房株式会社",
           status: "active",
           userCount: 1,
           createdAt: new Date().toISOString(),
@@ -452,15 +452,15 @@ describe("operator screens", () => {
           benefit: {
             startMonth: "2027-02",
             endMonth: "2027-07",
-            monthlyCapYen: 69000,
+            monthlyCapYen: 72000,
           },
         };
         resources.set("/api/operator/tenants/tenant/benefit", response);
         return response;
       });
     render(<TenantListPage />);
-    await screen.findByText("海野制作株式会社");
-    const startMonth = screen.getByLabelText("海野制作株式会社の特典開始月");
+    await screen.findByText("星川工房株式会社");
+    const startMonth = screen.getByLabelText("星川工房株式会社の特典開始月");
     fireEvent.change(startMonth, { target: { value: "2027-01" } });
     fireEvent.click(screen.getByRole("button", { name: "特典を付ける" }));
     expect((await screen.findByRole("alert")).textContent).toBe(
@@ -479,7 +479,7 @@ describe("operator screens", () => {
       items: [
         {
           id: "tenant",
-          name: "海野制作株式会社",
+          name: "星川工房株式会社",
           status: "active",
           userCount: 1,
           createdAt: new Date().toISOString(),
@@ -491,8 +491,8 @@ describe("operator screens", () => {
     });
     apiRequest.mockRejectedValue(new ApiError(409, "cap"));
     render(<TenantListPage />);
-    await screen.findByText("海野制作株式会社");
-    fireEvent.change(screen.getByLabelText("海野制作株式会社の特典開始月"), {
+    await screen.findByText("星川工房株式会社");
+    fireEvent.change(screen.getByLabelText("星川工房株式会社の特典開始月"), {
       target: { value: "2027-01" },
     });
     fireEvent.click(screen.getByRole("button", { name: "特典を付ける" }));

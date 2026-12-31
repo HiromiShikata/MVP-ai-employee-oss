@@ -38,7 +38,7 @@ describe("D1 employee roster repository", { timeout: 60000 }, () => {
       .prepare(
         "INSERT INTO occupations (id, name, monthly_salary_yen, created_at) VALUES (?, ?, ?, ?)",
       )
-      .bind("occupation-roster", "Roster occupation", 120000, createdAt)
+      .bind("occupation-roster", "Roster occupation", 140000, createdAt)
       .run();
     await db
       .prepare(
@@ -131,7 +131,7 @@ describe("D1 employee roster repository", { timeout: 60000 }, () => {
       .prepare(
         "INSERT INTO tenant_ai_budgets (tenant_id, monthly_cap_yen, benefit_program, start_month, end_month) VALUES (?, ?, ?, ?, ?)",
       )
-      .bind(tenantId, 69000, "venueHalfMonthly", "2027-01", "2027-03")
+      .bind(tenantId, 72000, "venueHalfMonthly", "2027-01", "2027-03")
       .run();
   }, 60000);
 
@@ -192,7 +192,7 @@ describe("D1 employee roster repository", { timeout: 60000 }, () => {
     expect(occupations[0]).toMatchObject({
       id: "occupation-roster",
       name: "Roster occupation",
-      monthlySalaryYen: 120000,
+      monthlySalaryYen: 140000,
     });
   });
 
@@ -201,7 +201,7 @@ describe("D1 employee roster repository", { timeout: 60000 }, () => {
       {
         id: "occupation-roster",
         name: "Roster occupation",
-        monthlySalaryYen: 120000,
+        monthlySalaryYen: 140000,
         employeeCost: null,
         taskTypes: [
           {

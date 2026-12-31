@@ -482,7 +482,7 @@ describe("runEmployeeLoop", () => {
       {
         plan: () => passingPlan(),
       },
-      { capYen: 69000 },
+      { capYen: 72000 },
     );
     const seedRun = {
       id: "seed-run",
@@ -502,7 +502,7 @@ describe("runEmployeeLoop", () => {
       model: "gpt-6-luna",
       inputTokens: 1,
       outputTokens: 1,
-      costYen: 68999,
+      costYen: 71999,
     });
     const guided = world.repository.tasks.get("task-1");
     if (!guided) {
@@ -530,7 +530,7 @@ describe("runEmployeeLoop", () => {
     };
     world.repository.budgets.set(tenantId, {
       tenantId,
-      monthlyCapYen: 69000,
+      monthlyCapYen: 72000,
       benefitProgram: "venueHalfMonthly",
       startMonth: "2027-01",
       endMonth: "2027-03",
@@ -556,7 +556,7 @@ describe("runEmployeeLoop", () => {
           model: "gpt-6-luna",
           inputTokens: 1,
           outputTokens: 1,
-          costYen: 68999,
+          costYen: 71999,
         },
       ],
     });
@@ -1250,7 +1250,7 @@ describe("runEmployeeLoop engineer workspace", () => {
 });
 
 describe("runEmployeeLoop monthly cap applies only to tenants with a budget row", () => {
-  it("keeps the model of a tenant without a budget row and switches a tenant whose budget row caps at 69000 yen", async () => {
+  it("keeps the model of a tenant without a budget row and switches a tenant whose budget row caps at 72000 yen", async () => {
     const cases: {
       title: string;
       capYen?: number;
@@ -1258,21 +1258,21 @@ describe("runEmployeeLoop monthly cap applies only to tenants with a budget row"
       expectedModel: EmployeeAiModelName;
     }[] = [
       {
-        title: "no budget row keeps the default model at 69000 yen",
-        usedYen: 69000,
+        title: "no budget row keeps the default model at 72000 yen",
+        usedYen: 72000,
         expectedModel: "claude-sonnet-5.6",
       },
       {
         title:
-          "budget row capped at 69000 keeps the default model at 68999 yen",
-        capYen: 69000,
-        usedYen: 68999,
+          "budget row capped at 72000 keeps the default model at 71999 yen",
+        capYen: 72000,
+        usedYen: 71999,
         expectedModel: "claude-sonnet-5.6",
       },
       {
-        title: "budget row capped at 69000 switches to gpt-6-luna at 69000 yen",
-        capYen: 69000,
-        usedYen: 69000,
+        title: "budget row capped at 72000 switches to gpt-6-luna at 72000 yen",
+        capYen: 72000,
+        usedYen: 72000,
         expectedModel: "gpt-6-luna",
       },
     ];
@@ -1353,7 +1353,7 @@ describe("runEmployeeLoop benefit-month cap", () => {
     });
     world.repository.budgets.set(tenantId, {
       tenantId,
-      monthlyCapYen: 69000,
+      monthlyCapYen: 72000,
       benefitProgram: program as "none" | "venueHalfMonthly",
       startMonth: "2027-01",
       endMonth: "2027-03",
@@ -1375,7 +1375,7 @@ describe("runEmployeeLoop benefit-month cap", () => {
       model: "gpt-6-luna",
       inputTokens: 1,
       outputTokens: 1,
-      costYen: 69000,
+      costYen: 72000,
     });
     const task = world.repository.tasks.get("task-1");
     if (!task) throw new Error("task missing");

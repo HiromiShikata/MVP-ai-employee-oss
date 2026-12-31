@@ -8,7 +8,7 @@ export const storyNow = new Date("2026-12-30T03:00:00.000Z");
 export const storyConsultations: OperatorConsultationSummary[] = [
   {
     id: "stock-sync",
-    tenantName: "海野制作株式会社",
+    tenantName: "星川工房株式会社",
     occupationName: "オープン系エンジニア",
     taskTitle: "在庫の連携を、1 時間ごとから即時に変える",
     reason: "decisionNeeded",
@@ -16,7 +16,7 @@ export const storyConsultations: OperatorConsultationSummary[] = [
   },
   {
     id: "delivery-reply",
-    tenantName: "海野制作株式会社",
+    tenantName: "星川工房株式会社",
     occupationName: "カスタマーサポート",
     taskTitle: "配送日の変更に返信する",
     reason: "sourceMissing",
@@ -24,7 +24,7 @@ export const storyConsultations: OperatorConsultationSummary[] = [
   },
   {
     id: "order-csv",
-    tenantName: "海野制作株式会社",
+    tenantName: "星川工房株式会社",
     occupationName: "オープン系エンジニア",
     taskTitle: "注文 CSV の項目を追加する",
     reason: "ambiguousRequest",
@@ -34,7 +34,7 @@ export const storyConsultations: OperatorConsultationSummary[] = [
 
 export const storyConsultationDetail: OperatorConsultationView = {
   id: "stock-sync",
-  tenantName: "海野制作株式会社",
+  tenantName: "星川工房株式会社",
   occupationName: "オープン系エンジニア",
   taskTitle: "在庫の連携を、1 時間ごとから即時に変える",
   reason: "decisionNeeded",

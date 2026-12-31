@@ -58,10 +58,10 @@ import { TenantSettingsPage } from "./tenantSettings";
 
 const actor = {
   id: "actor",
-  name: "山田花子",
+  name: "高橋健一",
   email: "owner@example.test",
   tenantId: "tenant",
-  tenantName: "海野制作株式会社",
+  tenantName: "星川工房株式会社",
   tenantLogoUrl: "/logo.png",
   photoUrl: "/profile.png",
   isSuperAdmin: false,
@@ -112,10 +112,10 @@ describe("foundation header and navigation", () => {
       </AppLayout>,
     );
 
-    expect(screen.getByText("山田花子")).toBeTruthy();
-    expect(screen.getByText("海野制作株式会社")).toBeTruthy();
+    expect(screen.getByText("高橋健一")).toBeTruthy();
+    expect(screen.getByText("星川工房株式会社")).toBeTruthy();
     expect(screen.getByRole("button", { name: "ログアウト" })).toBeTruthy();
-    expect(screen.queryByRole("img", { name: "海野制作株式会社" })).toBeNull();
+    expect(screen.queryByRole("img", { name: "星川工房株式会社" })).toBeNull();
   });
 
   it("shows the company identity, notifications, signed-in user and logout", () => {
@@ -134,14 +134,14 @@ describe("foundation header and navigation", () => {
       </AppLayout>,
     );
 
-    expect(screen.getByRole("img", { name: "海野制作株式会社" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "星川工房株式会社" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /通知/ }));
     expect(
       screen.getByRole("link", { name: "すべての通知" }).getAttribute("href"),
     ).toBe("/notifications");
     fireEvent.click(screen.getByRole("button", { name: "ユーザーメニュー" }));
-    expect(screen.getByText("山田花子")).toBeTruthy();
-    expect(screen.getByRole("img", { name: "山田花子" })).toBeTruthy();
+    expect(screen.getByText("高橋健一")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "高橋健一" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "ログアウト" }));
     expect(onLogout).toHaveBeenCalledTimes(1);
   });
@@ -406,7 +406,7 @@ describe("foundation pages", () => {
     });
     resourceData.set("/api/notifications", { items: [], unread: 0 });
     resourceData.set("/api/audit-logs", {
-      items: [{ id: "log-1", action: "ユーザーを招待", actorName: "山田花子" }],
+      items: [{ id: "log-1", action: "ユーザーを招待", actorName: "高橋健一" }],
     });
     window.history.replaceState(null, "", "/audit-logs");
 
@@ -528,7 +528,7 @@ describe("settings, profile, imports and roles", () => {
   });
 
   it("uploads a tenant logo and saves the company name", async () => {
-    resourceData.set("/api/settings", { name: "海野制作株式会社" });
+    resourceData.set("/api/settings", { name: "星川工房株式会社" });
     apiRequestMock.mockResolvedValue({ name: "新しい会社" });
     render(<TenantSettingsPage />);
 

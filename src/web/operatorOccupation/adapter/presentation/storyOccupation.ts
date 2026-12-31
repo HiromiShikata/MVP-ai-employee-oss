@@ -4,7 +4,7 @@ export const storyOccupations: OperatorOccupation[] = [
   {
     id: "accounting",
     name: "経理",
-    monthlySalaryYen: 100000,
+    monthlySalaryYen: 110000,
     taskTypes: [
       {
         id: "invoice-check",
@@ -17,7 +17,7 @@ export const storyOccupations: OperatorOccupation[] = [
   {
     id: "engineer",
     name: "オープン系エンジニア",
-    monthlySalaryYen: 300000,
+    monthlySalaryYen: 280000,
     taskTypes: [],
   },
 ];

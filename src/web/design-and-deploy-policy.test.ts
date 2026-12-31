@@ -23,8 +23,6 @@ describe("web design and deployment policies", () => {
       "utf8",
     );
     const appOrigin = config.match(/"APP_ORIGIN":\s*"([^"]+)"/)?.[1];
-    expect(appOrigin).toBe(
-      "https://mvp-ai-employee.web-proxy-script.workers.dev",
-    );
+    expect(appOrigin).toBe("https://demo-ai-employee.example.test");
   });
 });

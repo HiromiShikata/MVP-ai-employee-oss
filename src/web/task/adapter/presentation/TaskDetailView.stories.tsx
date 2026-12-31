@@ -34,7 +34,7 @@ export const Consulting: Story = {
       <ConsultationAnswerView
         consultation={{
           id: "consult-1",
-          tenantId: "umino",
+          tenantId: "demo-tenant",
           taskId: consulting.id,
           question: "部署の一覧の検査は、どこまで確かめますか",
           answer: null,
@@ -43,7 +43,7 @@ export const Consulting: Story = {
         options={[
           {
             id: "option-a",
-            tenantId: "umino",
+            tenantId: "demo-tenant",
             customerConsultationId: "consult-1",
             label: "表示の確認だけにする",
             effect: "今日中に終わります",

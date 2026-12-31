@@ -366,7 +366,7 @@ describe("runEmployeeLoop", () => {
       {
         plan: () => passingPlan(),
       },
-      { capYen: 69000 },
+      { capYen: 72000 },
     );
     const seedRun = {
       id: "seed-run",
@@ -386,7 +386,7 @@ describe("runEmployeeLoop", () => {
       model: "gpt-6-luna",
       inputTokens: 1,
       outputTokens: 1,
-      costYen: 68999,
+      costYen: 71999,
     });
     const guided = world.repository.tasks.get("task-1");
     if (!guided) {

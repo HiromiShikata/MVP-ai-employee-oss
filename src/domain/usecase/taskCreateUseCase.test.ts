@@ -95,7 +95,7 @@ function contractCreate(
     id: `contract-${employeeId}`,
     tenantId: "t1",
     employeeId,
-    monthlySalaryYen: 100000,
+    monthlySalaryYen: 110000,
     startedAt: "2026-12-01T00:00:00.000Z",
     endedAt,
   };

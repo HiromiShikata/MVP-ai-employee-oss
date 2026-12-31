@@ -114,14 +114,14 @@ export const storyOffers: EmployeeHireOffers = {
     {
       id: "engineer",
       name: "オープン系エンジニア",
-      monthlySalaryYen: 120000,
+      monthlySalaryYen: 140000,
       employeeCost: {
-        monthlyPayYen: 322800,
-        bonusYen: 78517,
-        socialInsuranceYen: 63162,
-        welfareYen: 24750,
-        seatAndToolsYen: 99949,
-        recruitingYen: 46820,
+        monthlyPayYen: 210000,
+        bonusYen: 45000,
+        socialInsuranceYen: 42000,
+        welfareYen: 18000,
+        seatAndToolsYen: 36000,
+        recruitingYen: 27000,
         monthlyWorkHours: 171,
       },
       taskTypes: [
@@ -135,12 +135,12 @@ export const storyOffers: EmployeeHireOffers = {
     {
       id: "support",
       name: "カスタマーサポート",
-      monthlySalaryYen: 80000,
+      monthlySalaryYen: 90000,
       employeeCost: {
         monthlyPayYen: 329200,
         bonusYen: 61475,
         socialInsuranceYen: 60519,
-        welfareYen: 24750,
+        welfareYen: 18000,
         seatAndToolsYen: 98505,
         recruitingYen: 45579,
         monthlyWorkHours: 164,

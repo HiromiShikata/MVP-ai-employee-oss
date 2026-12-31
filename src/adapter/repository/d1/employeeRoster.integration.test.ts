@@ -71,7 +71,7 @@ describe("employee roster HTTP contract", { timeout: 60000 }, () => {
     await harness.env.DB.prepare(
       "INSERT INTO occupations (id, name, monthly_salary_yen, created_at) VALUES (?, ?, ?, ?)",
     )
-      .bind("occupation-a", "Analyst", 120000, new Date().toISOString())
+      .bind("occupation-a", "Analyst", 140000, new Date().toISOString())
       .run();
   });
 
@@ -237,7 +237,7 @@ describe("employee roster HTTP contract", { timeout: 60000 }, () => {
           contractId,
           "tenant-a",
           employeeId,
-          120000,
+          140000,
           new Date(now - 60 * 24 * 60 * 60 * 1000).toISOString(),
           endedAt,
         )
@@ -421,7 +421,7 @@ describe("employee roster HTTP contract", { timeout: 60000 }, () => {
         "contract-export",
         "tenant-a",
         "employee-export",
-        120000,
+        140000,
         new Date().toISOString(),
         null,
       )

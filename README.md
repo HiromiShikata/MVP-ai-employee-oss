@@ -58,5 +58,5 @@ npm run build-storybook
 ## Operator screen behavior
 
 - The operator consultation detail displays the consultation reason and the author of each message (AI employee or operator). The operator can send messages, decide a policy, or create a multiple-choice question for the customer.
-- The operator cost screen displays each company's AI usage amount and the monthly limit of 69,000 yen configured only for companies eligible for the benefit, read-only. The limit for companies not eligible for the benefit is displayed as `—`.
+- The operator cost screen displays each company's AI usage amount and the monthly limit of 72,000 yen configured only for companies eligible for the benefit, read-only. The limit for companies not eligible for the benefit is displayed as `—`.
 - The operator company screen allows a benefit start month to be selected for each company and a benefit to be granted. When the number of eligible companies reaches 10, the server's 409 response is displayed on the screen.

@@ -22,7 +22,7 @@ if (
   process.exit(1);
 }
 
-const TENANT_ID = "seed-tenant-umino";
+const TENANT_ID = "seed-tenant-demo-tenant";
 const OWNER_ROLE_ID = "seed-role-owner";
 const quote = (value: string | null): string =>
   value === null ? "NULL" : `'${value.replaceAll("'", "''")}'`;
@@ -35,26 +35,26 @@ const users = [
     id: "seed-user-superadmin",
     tenantId: null,
     email: superAdminEmail,
-    name: "山田花子",
+    name: "高橋健一",
     superAdmin: 1,
   },
   {
     id: "seed-user-yamada",
     tenantId: TENANT_ID,
     email: ownerEmail,
-    name: "山田花子",
+    name: "高橋健一",
     superAdmin: 0,
   },
 ];
 
 const statements = [
-  `INSERT OR IGNORE INTO occupations (id,name,monthly_salary_yen,created_at) VALUES ('seed-engineer','オープン系エンジニア',120000,'${now}')`,
-  `INSERT OR IGNORE INTO occupations (id,name,monthly_salary_yen,created_at) VALUES ('seed-support','カスタマーサポート',80000,'${now}')`,
-  `INSERT INTO tenants (id, name, status, created_at) VALUES (${quote(TENANT_ID)}, '海野制作株式会社', 'active', ${quote(now)}) ON CONFLICT DO NOTHING`,
+  `INSERT OR IGNORE INTO occupations (id,name,monthly_salary_yen,created_at) VALUES ('seed-engineer','オープン系エンジニア',140000,'${now}')`,
+  `INSERT OR IGNORE INTO occupations (id,name,monthly_salary_yen,created_at) VALUES ('seed-support','カスタマーサポート',90000,'${now}')`,
+  `INSERT INTO tenants (id, name, status, created_at) VALUES (${quote(TENANT_ID)}, '星川工房株式会社', 'active', ${quote(now)}) ON CONFLICT DO NOTHING`,
   `INSERT INTO roles (id, tenant_id, name, fixed, created_at) VALUES (${quote(OWNER_ROLE_ID)}, ${quote(TENANT_ID)}, ${quote(OWNER_ROLE_NAME)}, 1, ${quote(now)}) ON CONFLICT DO NOTHING`,
   `INSERT OR IGNORE INTO organizations (id, tenant_id, name, code, parent_organization_id, created_at) VALUES ('seed-development', ${quote(TENANT_ID)}, '開発部', 'development', NULL, ${quote(now)}), ('seed-support-department', ${quote(TENANT_ID)}, 'サポート部', 'support', NULL, ${quote(now)})`,
   `INSERT OR IGNORE INTO role_permission_scopes (id, tenant_id, role_id, permission_code) SELECT 'seed-owner-scope-' || code, ${quote(TENANT_ID)}, ${quote(OWNER_ROLE_ID)}, code FROM permission_scopes`,
-  `INSERT OR IGNORE INTO occupation_employee_costs (occupation_id,monthly_pay_yen,bonus_yen,social_insurance_yen,welfare_yen,seat_and_tools_yen,recruiting_yen,monthly_work_hours) VALUES ('seed-engineer',322800,78517,63162,24750,99949,46820,171), ('seed-support',329200,61475,60519,24750,98505,45579,164)`,
+  `INSERT OR IGNORE INTO occupation_employee_costs (occupation_id,monthly_pay_yen,bonus_yen,social_insurance_yen,welfare_yen,seat_and_tools_yen,recruiting_yen,monthly_work_hours) VALUES ('seed-engineer',210000,45000,42000,18000,36000,27000,171), ('seed-support',329200,61475,60519,18000,98505,45579,164)`,
   `INSERT OR IGNORE INTO task_types (id, occupation_id, name, created_at) VALUES ('seed-task-fix', 'seed-engineer', '不具合を直す', ${quote(now)}), ('seed-task-test', 'seed-engineer', '検査を足す', ${quote(now)}), ('seed-task-upgrade', 'seed-engineer', '部品の版を上げる', ${quote(now)}), ('seed-task-feature', 'seed-engineer', '小さい機能を足す', ${quote(now)}), ('seed-task-support', 'seed-support', '使い方の問い合わせに答える', ${quote(now)})`,
 ];
 for (const user of users) {
@@ -72,7 +72,7 @@ for (const employee of [
 ] as const) {
   statements.push(
     `INSERT OR IGNORE INTO employees (id, tenant_id, occupation_id, name, created_at) VALUES ('${employee[0]}', ${quote(TENANT_ID)}, '${employee[1]}', '${employee[2]}', ${quote(now)})`,
-    `INSERT OR IGNORE INTO employee_contracts (id, tenant_id, employee_id, monthly_salary_yen, started_at) VALUES ('${employee[0]}-contract', ${quote(TENANT_ID)}, '${employee[0]}', CASE WHEN '${employee[1]}' = 'seed-engineer' THEN 120000 ELSE 80000 END, ${quote(now)})`,
+    `INSERT OR IGNORE INTO employee_contracts (id, tenant_id, employee_id, monthly_salary_yen, started_at) VALUES ('${employee[0]}-contract', ${quote(TENANT_ID)}, '${employee[0]}', CASE WHEN '${employee[1]}' = 'seed-engineer' THEN 140000 ELSE 90000 END, ${quote(now)})`,
     `INSERT OR IGNORE INTO employee_organizations (id, tenant_id, employee_id, organization_id) VALUES ('${employee[0]}-organization', ${quote(TENANT_ID)}, '${employee[0]}', '${employee[3]}')`,
   );
 }

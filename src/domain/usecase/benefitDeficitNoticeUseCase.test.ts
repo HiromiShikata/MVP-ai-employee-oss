@@ -50,7 +50,7 @@ async function seedBenefitTenant(
   await deps.repository.saveTenantBenefit(
     {
       tenantId,
-      monthlyCapYen: 69000,
+      monthlyCapYen: 72000,
       benefitProgram: "venueHalfMonthly",
       startMonth: "2027-01",
       endMonth: "2027-03",
@@ -124,7 +124,7 @@ describe("tenant benefit use cases", () => {
       }),
     ).resolves.toEqual({
       tenantId: "tenant-a",
-      monthlyCapYen: 69000,
+      monthlyCapYen: 72000,
       benefitProgram: "venueHalfMonthly",
       startMonth: "2027-01",
       endMonth: "2027-03",
@@ -144,7 +144,7 @@ describe("tenant benefit use cases", () => {
     for (let index = 0; index < 10; index += 1)
       repository.budgets.set(`tenant-${index}`, {
         tenantId: `tenant-${index}`,
-        monthlyCapYen: 69000,
+        monthlyCapYen: 72000,
         benefitProgram: "venueHalfMonthly",
         startMonth: "2027-01",
         endMonth: "2027-03",
@@ -183,7 +183,7 @@ describe("tenant benefit use cases", () => {
     for (let index = 0; index < 9; index += 1) {
       repository.budgets.set(`tenant-${index}`, {
         tenantId: `tenant-${index}`,
-        monthlyCapYen: 69000,
+        monthlyCapYen: 72000,
         benefitProgram: "venueHalfMonthly",
         startMonth: "2027-01",
         endMonth: "2027-03",
@@ -216,10 +216,10 @@ describe("tenant benefit use cases", () => {
 });
 
 describe("benefit deficit notice on AI usage", () => {
-  it("raises one operator notice when the nine-company deficit reaches 1.5 million yen with the tenth company's usage", async () => {
+  it("raises one operator notice when the nine-company deficit reaches 1.8 million yen with the tenth company's usage", async () => {
     const { deps, repository } = setup();
     for (let index = 1; index <= 9; index += 1) {
-      await seedBenefitTenant(deps, `benefit-${index}`, 120000);
+      await seedBenefitTenant(deps, `benefit-${index}`, 140000);
     }
     for (let index = 1; index <= 9; index += 1) {
       await finishTaskStepRun(deps, {
@@ -228,19 +228,19 @@ describe("benefit deficit notice on AI usage", () => {
         outcome: "failed",
         result: "",
         error: null,
-        usages: usageOf(100000),
+        usages: usageOf(110000),
       });
     }
     expect(repository.operatorNotices).toHaveLength(0);
 
-    const tenthRun = await seedBenefitTenant(deps, "benefit-10", 120000);
+    const tenthRun = await seedBenefitTenant(deps, "benefit-10", 140000);
     await finishTaskStepRun(deps, {
       tenantId: "benefit-10",
       taskStepRunId: tenthRun,
       outcome: "failed",
       result: "",
       error: null,
-      usages: usageOf(1109999),
+      usages: usageOf(1419999),
     });
     expect(repository.operatorNotices).toHaveLength(0);
 
@@ -269,8 +269,8 @@ describe("benefit deficit notice on AI usage", () => {
   });
 
   it.each([
-    { aiCostYen: 1481999, expectedNoticeCount: 0 },
-    { aiCostYen: 1482000, expectedNoticeCount: 1 },
+    { aiCostYen: 1781999, expectedNoticeCount: 0 },
+    { aiCostYen: 1782000, expectedNoticeCount: 1 },
   ])(
     "includes two months of server cost when AI cost is $aiCostYen yen",
     async ({ aiCostYen, expectedNoticeCount }) => {
@@ -304,7 +304,7 @@ describe("benefit deficit notice on AI usage", () => {
   it("does not raise the notice for usage of a company without the venue benefit", async () => {
     const { deps, repository } = setup();
     for (let index = 1; index <= 10; index += 1) {
-      await seedBenefitTenant(deps, `benefit-${index}`, 120000);
+      await seedBenefitTenant(deps, `benefit-${index}`, 140000);
     }
     repository.budgets.set("regular", {
       tenantId: "regular",
@@ -340,7 +340,7 @@ describe("benefit deficit period and delivery", () => {
     const { repository } = setup();
     repository.budgets.set("benefit-a", {
       tenantId: "benefit-a",
-      monthlyCapYen: 69000,
+      monthlyCapYen: 72000,
       benefitProgram: "venueHalfMonthly",
       startMonth: "2027-01",
       endMonth: "2027-03",
@@ -349,14 +349,14 @@ describe("benefit deficit period and delivery", () => {
       id: "employee-a",
       tenantId: "benefit-a",
       organizationIds: [],
-      monthlySalaryYen: 100000,
+      monthlySalaryYen: 110000,
     });
     const costs = await repository.listBenefitTenantCosts(
       new Date("2027-02-01T00:00:00.000Z"),
     );
     expect(costs[0]).toMatchObject({
       tenantId: "benefit-a",
-      monthlySalaryYen: 100000,
+      monthlySalaryYen: 110000,
       elapsedMonths: 2,
     });
   });
@@ -365,7 +365,7 @@ describe("benefit deficit period and delivery", () => {
     const { deps, repository } = setup();
     repository.budgets.set("benefit-1", {
       tenantId: "benefit-1",
-      monthlyCapYen: 69000,
+      monthlyCapYen: 72000,
       benefitProgram: "venueHalfMonthly",
       startMonth: "2027-01",
       endMonth: "2027-03",
@@ -374,7 +374,7 @@ describe("benefit deficit period and delivery", () => {
       {
         tenantId: "benefit-1",
         monthlySalaryYen: 0,
-        costYen: 1500000,
+        costYen: 1800000,
         elapsedMonths: 1,
       },
     ];

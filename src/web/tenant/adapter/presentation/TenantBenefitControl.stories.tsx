@@ -11,7 +11,7 @@ type Story = StoryObj<typeof meta>;
 
 export const WithBenefit: Story = {
   args: {
-    tenantName: "海野制作株式会社",
+    tenantName: "星川工房株式会社",
     startMonth: "2026-12",
     onStartMonthChange: () => {},
     onApply: () => {},

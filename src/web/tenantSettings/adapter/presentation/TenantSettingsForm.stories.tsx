@@ -12,7 +12,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   args: {
     settings: {
-      name: "海野制作株式会社",
+      name: "星川工房株式会社",
     },
     pending: false,
     failure: null,

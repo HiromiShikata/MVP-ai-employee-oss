@@ -28,12 +28,12 @@ import { EmployeeHireView } from "./employee/adapter/presentation/EmployeeHireVi
 import { EmployeeInstructionForm } from "./employee/adapter/presentation/EmployeeInstructionForm";
 
 const employeeCost = {
-  monthlyPayYen: 322800,
-  bonusYen: 78517,
-  socialInsuranceYen: 63162,
-  welfareYen: 24750,
-  seatAndToolsYen: 99949,
-  recruitingYen: 46820,
+  monthlyPayYen: 210000,
+  bonusYen: 45000,
+  socialInsuranceYen: 42000,
+  welfareYen: 18000,
+  seatAndToolsYen: 36000,
+  recruitingYen: 27000,
   monthlyWorkHours: 160,
 };
 
@@ -42,14 +42,14 @@ const hireOffers = {
     {
       id: "designer",
       name: "デザイナー",
-      monthlySalaryYen: 120000,
+      monthlySalaryYen: 140000,
       employeeCost,
       taskTypes: [],
     },
     {
       id: "writer",
       name: "ライター",
-      monthlySalaryYen: 80000,
+      monthlySalaryYen: 90000,
       employeeCost,
       taskTypes: [],
     },
@@ -69,9 +69,9 @@ describe("employee hiring, instruction, and contract interactions", () => {
       <EmployeeHireView offers={hireOffers} pending={false} onHire={onHire} />,
     );
 
-    expect(screen.getByText("12万円")).toBeTruthy();
-    expect(screen.getByText("8万円")).toBeTruthy();
-    expect(screen.getAllByText("社員 月63.6万円")).toHaveLength(2);
+    expect(screen.getByText("14万円")).toBeTruthy();
+    expect(screen.getByText("9万円")).toBeTruthy();
+    expect(screen.getAllByText("社員 月37.8万円")).toHaveLength(2);
 
     fireEvent.click(screen.getAllByRole("button", { name: "採用する" })[0]);
     fireEvent.change(screen.getByLabelText("人数"), {
@@ -80,7 +80,7 @@ describe("employee hiring, instruction, and contract interactions", () => {
     fireEvent.change(screen.getByLabelText("受ける部署"), {
       target: { value: "sales" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "月24万円で決定" }));
+    fireEvent.click(screen.getByRole("button", { name: "月28万円で決定" }));
 
     expect(onHire).toHaveBeenCalledWith({
       occupationId: "designer",
@@ -168,7 +168,7 @@ describe("employee hiring, instruction, and contract interactions", () => {
         employeeId: "employee-active",
         employeeName: "現役社員",
         occupationName: "デザイナー",
-        monthlySalaryYen: 120000,
+        monthlySalaryYen: 140000,
         startedAt: "2026-01-01T00:00:00Z",
         endedAt: null,
         state: "active",
@@ -180,7 +180,7 @@ describe("employee hiring, instruction, and contract interactions", () => {
         employeeId: "employee-ending",
         employeeName: "終了予定社員",
         occupationName: "ライター",
-        monthlySalaryYen: 80000,
+        monthlySalaryYen: 90000,
         startedAt: "2026-01-01T00:00:00Z",
         endedAt: "2026-02-01T00:00:00Z",
         state: "ending",
@@ -192,7 +192,7 @@ describe("employee hiring, instruction, and contract interactions", () => {
         employeeId: "employee-retrievable",
         employeeName: "取り出し可能社員",
         occupationName: "デザイナー",
-        monthlySalaryYen: 120000,
+        monthlySalaryYen: 140000,
         startedAt: "2026-01-01T00:00:00Z",
         endedAt: "2026-01-20T00:00:00Z",
         state: "retrievable",
@@ -204,7 +204,7 @@ describe("employee hiring, instruction, and contract interactions", () => {
         employeeId: "employee-expired",
         employeeName: "期限切れ社員",
         occupationName: "ライター",
-        monthlySalaryYen: 80000,
+        monthlySalaryYen: 90000,
         startedAt: "2026-01-01T00:00:00Z",
         endedAt: "2025-12-01T00:00:00Z",
         state: "expired",

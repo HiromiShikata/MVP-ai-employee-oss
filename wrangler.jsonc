@@ -4,7 +4,7 @@
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
   "vars": {
-    "APP_ORIGIN": "https://mvp-ai-employee.web-proxy-script.workers.dev",
+    "APP_ORIGIN": "https://demo-ai-employee.example.test",
   },
   "assets": {
     "directory": "./dist/web",

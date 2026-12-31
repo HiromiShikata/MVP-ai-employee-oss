@@ -8,7 +8,7 @@ const actor: Actor = {
   name: "閲覧者",
   email: "viewer@example.test",
   tenantId: "tenant-a",
-  tenantName: "海野制作株式会社",
+  tenantName: "星川工房株式会社",
   isSuperAdmin: false,
   isOwner: false,
   permissions: ["task_view"],

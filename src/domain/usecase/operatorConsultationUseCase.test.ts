@@ -11,7 +11,7 @@ import {
 
 const superAdmin: Actor = {
   id: "operator",
-  name: "山田花子",
+  name: "高橋健一",
   email: "operator@example.test",
   tenantId: null,
   tenantName: null,
@@ -23,7 +23,7 @@ const owner: Actor = {
   ...superAdmin,
   id: "owner",
   tenantId: "tenant",
-  tenantName: "海野制作株式会社",
+  tenantName: "星川工房株式会社",
   isSuperAdmin: false,
   isOwner: true,
 };
@@ -31,7 +31,7 @@ const owner: Actor = {
 function memoryDependencies() {
   const detail = {
     id: "consultation-1",
-    tenantName: "海野制作株式会社",
+    tenantName: "星川工房株式会社",
     occupationName: "経理",
     taskTitle: "請求書を確認",
     reason: "decisionNeeded" as const,

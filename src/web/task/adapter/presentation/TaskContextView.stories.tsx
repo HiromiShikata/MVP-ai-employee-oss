@@ -20,7 +20,7 @@ const meta = {
       messages: [
         {
           id: "message-1",
-          authorName: "山田花子",
+          authorName: "高橋健一",
           body: "仕事の一覧が古い順になっています。直してください。",
           createdAt: "2026-12-30T01:00:00.000Z",
         },

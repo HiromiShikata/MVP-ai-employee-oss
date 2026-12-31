@@ -11,7 +11,7 @@ import {
 
 const admin: Actor = {
   id: "operator",
-  name: "山田花子",
+  name: "高橋健一",
   email: "operator@example.test",
   tenantId: null,
   tenantName: null,
@@ -22,7 +22,7 @@ const admin: Actor = {
 const tenantUser: Actor = {
   ...admin,
   tenantId: "tenant",
-  tenantName: "海野制作株式会社",
+  tenantName: "星川工房株式会社",
   isSuperAdmin: false,
   isOwner: true,
 };
@@ -92,7 +92,7 @@ describe("operator occupation use cases", () => {
     const memory = memoryDependencies();
     const created = await operatorOccupationCreate(memory.dependencies, admin, {
       name: "経理",
-      monthlySalaryYen: 300000,
+      monthlySalaryYen: 280000,
     });
     const taskType = await operatorTaskTypeCreate(
       memory.dependencies,
@@ -104,22 +104,22 @@ describe("operator occupation use cases", () => {
       (await operatorOccupationList(memory.dependencies, admin))[0],
     ).toMatchObject({
       name: "経理",
-      monthlySalaryYen: 300000,
+      monthlySalaryYen: 280000,
       taskTypes: [{ id: taskType.id, checks: ["金額"] }],
     });
     await operatorOccupationUpdate(memory.dependencies, admin, created.id, {
       name: "経理",
-      monthlySalaryYen: 350000,
+      monthlySalaryYen: 320000,
     });
     await operatorTaskTypeUpdate(memory.dependencies, admin, taskType.id, {
       name: "請求書確認",
       checks: ["金額", "日付"],
     });
-    expect(memory.occupations.get(created.id)?.monthlySalaryYen).toBe(350000);
+    expect(memory.occupations.get(created.id)?.monthlySalaryYen).toBe(320000);
   });
 
   it.each([
-    [{ name: "", monthlySalaryYen: 300000 }],
+    [{ name: "", monthlySalaryYen: 280000 }],
     [{ name: "経理", monthlySalaryYen: 0 }],
     [{ name: "経理", monthlySalaryYen: 1.5 }],
   ])("rejects invalid occupation input", async (input) => {
@@ -139,7 +139,7 @@ describe("operator occupation use cases", () => {
     await expect(
       operatorOccupationUpdate(memory.dependencies, admin, "missing", {
         name: "経理",
-        monthlySalaryYen: 300000,
+        monthlySalaryYen: 280000,
       }),
     ).rejects.toMatchObject({ kind: "not_found" });
     await expect(
@@ -158,7 +158,7 @@ describe("operator occupation use cases", () => {
     await expect(
       operatorOccupationCreate(memory.dependencies, tenantUser, {
         name: "経理",
-        monthlySalaryYen: 300000,
+        monthlySalaryYen: 280000,
       }),
     ).rejects.toMatchObject({ kind: "forbidden" });
   });

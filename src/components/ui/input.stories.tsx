@@ -10,5 +10,5 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-  args: { defaultValue: "山田花子", "aria-label": "氏名" },
+  args: { defaultValue: "高橋健一", "aria-label": "氏名" },
 };

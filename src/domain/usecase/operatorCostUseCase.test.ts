@@ -12,7 +12,7 @@ import {
 
 const admin: Actor = {
   id: "operator",
-  name: "山田花子",
+  name: "高橋健一",
   email: "operator@example.test",
   tenantId: null,
   tenantName: null,
@@ -26,7 +26,7 @@ function memoryDependencies() {
       tenantId === "tenant"
         ? {
             tenantId,
-            monthlyCapYen: 69000,
+            monthlyCapYen: 72000,
             benefitProgram: "venueHalfMonthly" as const,
             startMonth: "2026-12",
             endMonth: "2027-02",
@@ -35,8 +35,8 @@ function memoryDependencies() {
     listBenefitTenantCosts: async () => [
       {
         tenantId: "tenant",
-        monthlySalaryYen: 100000,
-        costYen: 1550000,
+        monthlySalaryYen: 110000,
+        costYen: 1846000,
         elapsedMonths: 1,
       },
     ],
@@ -67,11 +67,11 @@ function memoryDependencies() {
       listActiveContracts: async () => [
         {
           employeeId: "employee",
-          employeeName: "山田花子",
+          employeeName: "高橋健一",
           tenantId: "tenant",
-          tenantName: "海野制作株式会社",
+          tenantName: "星川工房株式会社",
           occupationName: "経理",
-          monthlySalaryYen: 100000,
+          monthlySalaryYen: 110000,
         },
       ],
       listAiUsages: async () => [
@@ -82,7 +82,7 @@ function memoryDependencies() {
           taskTypeName: "請求書確認",
           taskTitle: "請求書を確認",
           consulted: true,
-          costYen: 80000,
+          costYen: 90000,
         },
         {
           employeeId: "employee",
@@ -102,7 +102,7 @@ function memoryDependencies() {
         id === "tenant"
           ? {
               id,
-              name: "海野制作株式会社",
+              name: "星川工房株式会社",
               status: "active",
               createdAt: "2026-12-01T00:00:00.000Z",
             }
@@ -124,7 +124,7 @@ describe("operator cost use cases", () => {
     const report = await operatorCostReport(memory.dependencies, admin);
     expect(report).toMatchObject({
       month: "2026-12",
-      benefitDeficitTotalYen: 1509000,
+      benefitDeficitTotalYen: 1800000,
       notices: [
         {
           kind: "benefitDeficitReached",
@@ -133,20 +133,20 @@ describe("operator cost use cases", () => {
       ],
       employees: [
         {
-          costYen: 90000,
-          monthlySalaryYen: 100000,
-          ratio: 0.9,
+          costYen: 100000,
+          monthlySalaryYen: 110000,
+          ratio: 0.9090909090909091,
           overThreshold: true,
           causeTasks: [
-            { taskId: "task-1", title: "請求書を確認", costYen: 80000 },
+            { taskId: "task-1", title: "請求書を確認", costYen: 90000 },
             { taskId: "task-2", title: null, costYen: 10000 },
           ],
         },
       ],
-      tenants: [{ tenantId: "tenant", costYen: 90000, monthlyCapYen: 69000 }],
+      tenants: [{ tenantId: "tenant", costYen: 100000, monthlyCapYen: 72000 }],
     });
     expect(report.benefitDeficitTotalYen).toBe(runnerDeficit);
-    expect(runnerDeficit).toBe(1550000 + 9000 - 50000);
+    expect(runnerDeficit).toBe(1846000 + 9000 - 55000);
     expect(report.notices).toEqual(runnerNotice ? [runnerNotice] : []);
     expect(JSON.stringify(report)).not.toContain("見せてはいけない仕事");
   });
@@ -156,19 +156,19 @@ describe("operator cost use cases", () => {
     memory.dependencies.operatorCosts.listActiveContracts = async () => [
       {
         employeeId: "employee",
-        employeeName: "山田花子",
+        employeeName: "高橋健一",
         tenantId: "tenant",
-        tenantName: "海野制作株式会社",
+        tenantName: "星川工房株式会社",
         occupationName: "経理",
-        monthlySalaryYen: 100000,
+        monthlySalaryYen: 110000,
       },
       {
         employeeId: "employee-regular",
-        employeeName: "山田花子",
+        employeeName: "高橋健一",
         tenantId: "regular-tenant",
         tenantName: "通常会社",
         occupationName: "経理",
-        monthlySalaryYen: 100000,
+        monthlySalaryYen: 110000,
       },
     ];
     memory.dependencies.operatorCosts.listAiUsages = async () => [
@@ -188,7 +188,7 @@ describe("operator cost use cases", () => {
     expect(report.tenants).toEqual([
       expect.objectContaining({
         tenantId: "tenant",
-        monthlyCapYen: 69000,
+        monthlyCapYen: 72000,
       }),
       expect.objectContaining({
         tenantId: "regular-tenant",
@@ -208,12 +208,12 @@ describe("operator cost use cases", () => {
         memory.dependencies,
         admin,
         "employee",
-        120000,
+        140000,
       ),
     ).resolves.toBeUndefined();
     expect(updateActiveContractSalary).toHaveBeenCalledWith(
       "employee",
-      120000,
+      140000,
       "2026-12-30T02:00:00.000Z",
     );
 
@@ -230,7 +230,7 @@ describe("operator cost use cases", () => {
         memory.dependencies,
         admin,
         "employee",
-        120000.5,
+        140000.5,
       ),
     ).rejects.toMatchObject({ kind: "invalid" });
     await expect(
@@ -238,7 +238,7 @@ describe("operator cost use cases", () => {
         memory.dependencies,
         { ...admin, isSuperAdmin: false },
         "employee",
-        120000,
+        140000,
       ),
     ).rejects.toMatchObject({ kind: "forbidden" });
 
@@ -250,7 +250,7 @@ describe("operator cost use cases", () => {
         memory.dependencies,
         admin,
         "employee",
-        120000,
+        140000,
       ),
     ).rejects.toMatchObject({ kind: "not_found" });
   });
@@ -263,11 +263,11 @@ describe("operator cost use cases", () => {
     memory.dependencies.operatorCosts.listActiveContracts = async () => [
       {
         employeeId: "employee",
-        employeeName: "山田花子",
+        employeeName: "高橋健一",
         tenantId: "tenant",
-        tenantName: "海野制作株式会社",
+        tenantName: "星川工房株式会社",
         occupationName: "経理",
-        monthlySalaryYen: 100000,
+        monthlySalaryYen: 110000,
         aiModel: "gpt-6.1-terra",
       },
     ];

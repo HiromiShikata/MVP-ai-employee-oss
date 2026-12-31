@@ -14,7 +14,7 @@ const contract = (
   id: "contract-1",
   tenantId: "tenant-a",
   employeeId: "employee-1",
-  monthlySalaryYen: 120000,
+  monthlySalaryYen: 140000,
   startedAt: "2026-10-15T00:00:00.000Z",
   endedAt: null,
   ...overrides,

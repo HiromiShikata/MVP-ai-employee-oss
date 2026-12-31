@@ -5,10 +5,10 @@ import { customerConsultationInbox } from "./customerConsultationInboxQueryUseCa
 
 const owner: Actor = {
   id: "owner",
-  name: "山田花子",
+  name: "高橋健一",
   email: "owner@example.test",
   tenantId: "tenant-a",
-  tenantName: "海野制作株式会社",
+  tenantName: "星川工房株式会社",
   isSuperAdmin: false,
   isOwner: true,
   permissions: [],

@@ -38,7 +38,7 @@ done
         .split("\n")
         .filter((statement) => statement.includes("INSERT INTO users"));
       expect(users).toHaveLength(2);
-      expect(users.join("\n")).not.toContain("佐藤美咲");
+      expect(users.join("\n")).not.toContain("伊藤彩");
       expect(users.join("\n")).not.toContain("sato");
     } finally {
       rmSync(directory, { recursive: true, force: true });

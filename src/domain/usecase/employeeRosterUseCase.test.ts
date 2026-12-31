@@ -93,7 +93,7 @@ const contract = (
   id,
   tenantId: "tenant-a",
   employeeId,
-  monthlySalaryYen: 120000,
+  monthlySalaryYen: 140000,
   startedAt: "2026-12-01T00:00:00.000Z",
   endedAt,
 });
@@ -170,7 +170,7 @@ class FakeRoster implements EmployeeRosterRepository {
       {
         id: "occupation-a",
         name: "Analyst",
-        monthlySalaryYen: 120000,
+        monthlySalaryYen: 140000,
         employeeCost: null,
       },
     ];
@@ -525,7 +525,7 @@ describe("employee roster use cases", () => {
       tenantId: "tenant-a",
       employeeId: "e-own",
       month: "2026-11",
-      amountYen: 120000,
+      amountYen: 140000,
       status: "paid",
       issuedAt: "2026-11-01T00:00:00.000Z",
     });
