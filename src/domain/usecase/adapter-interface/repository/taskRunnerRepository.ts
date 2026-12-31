@@ -38,13 +38,36 @@ export type TaskRunnerTenantBudget = {
   benefitProgram: "none" | "venueHalfMonthly";
   startMonth: string | null;
   endMonth: string | null;
+  benefitEmployeeId?: string | null;
+};
+
+export type TaskRunnerBenefitContract = {
+  employeeId: string;
+  monthlySalaryYen: number;
+  startedAt: string;
+  endedAt: string | null;
+};
+
+export type TaskRunnerBenefitInvoice = {
+  employeeId: string;
+  month: string;
+  amountYen: number;
 };
 
 export type TaskRunnerBenefitTenantCost = {
   tenantId: string;
-  monthlySalaryYen: number;
+  startMonth: string;
+  endMonth: string;
+  benefitEmployeeId: string | null;
+  contracts: TaskRunnerBenefitContract[];
+  invoices: TaskRunnerBenefitInvoice[];
   costYen: number;
   elapsedMonths: number;
+};
+
+export type TaskRunnerContractedEmployee = {
+  id: string;
+  name: string;
 };
 
 export interface TaskRunnerRepository {
@@ -116,6 +139,9 @@ export interface TaskRunnerRepository {
   findTenantBudget(tenantId: string): Promise<TaskRunnerTenantBudget | null>;
   saveTenantBudget(budget: TaskRunnerTenantBudget): Promise<void>;
   listBenefitTenantCosts(now: Date): Promise<TaskRunnerBenefitTenantCost[]>;
+  listContractedEmployees(
+    tenantId: string,
+  ): Promise<TaskRunnerContractedEmployee[]>;
   findOperatorNotice(
     kind: OperatorNotice["kind"],
   ): Promise<OperatorNotice | null>;

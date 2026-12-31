@@ -15,7 +15,7 @@ import type {
 } from "./adapter-interface/repository/operatorCostRepository";
 import {
   BENEFIT_DEFICIT_NOTICE_KIND,
-  benefitDeficitTotalFind,
+  benefitDeficitTotalOfTenants,
 } from "./benefitDeficitNoticeUseCase";
 import type { Dependencies } from "./dependencies";
 import { tenantBenefitFind } from "./tenantAiBudgetUseCase";
@@ -95,12 +95,13 @@ export async function operatorCostReport(
   if (!taskRunner) {
     throw new DomainError("unavailable", "この操作はまだ利用できません");
   }
-  const [contracts, usages, deficit, notice] = await Promise.all([
+  const [contracts, usages, benefitTenants, notice] = await Promise.all([
     dependencies.operatorCosts.listActiveContracts(range),
     dependencies.operatorCosts.listAiUsages(range),
-    benefitDeficitTotalFind({ ...taskRunner, now: () => now }),
+    taskRunner.repository.listBenefitTenantCosts(now),
     taskRunner.repository.findOperatorNotice(BENEFIT_DEFICIT_NOTICE_KIND),
   ]);
+  const deficit = benefitDeficitTotalOfTenants(benefitTenants, now);
   const latestContracts = new Map(
     contracts.map((contract) => [contract.employeeId, contract]),
   );

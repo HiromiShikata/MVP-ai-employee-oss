@@ -1,30 +1,48 @@
 import type { OperatorNotice } from "../entity/operatorNotice";
 import {
   BENEFIT_SERVER_COST_YEN_PER_MONTH,
-  benefitChargedFeeYen,
+  benefitBilledFeeYen,
   benefitDeficitTotalYen,
+  benefitTermOf,
   shouldNotifyBenefitDeficit,
 } from "../entity/tenantAiBudget";
+import type { TaskRunnerBenefitTenantCost } from "./adapter-interface/repository/taskRunnerRepository";
 import type { TaskRunnerDependencies } from "./taskRunnerUseCase";
 
 export const BENEFIT_DEFICIT_NOTICE_KIND = "benefitDeficitReached";
 
-export async function benefitDeficitTotalFind(
-  deps: TaskRunnerDependencies,
-): Promise<number> {
-  const tenants = await deps.repository.listBenefitTenantCosts(deps.now());
+export function benefitTenantBilledFeeYen(
+  tenant: TaskRunnerBenefitTenantCost,
+  now: Date,
+): number {
+  return benefitBilledFeeYen({
+    contracts: tenant.contracts,
+    invoices: tenant.invoices,
+    now,
+    period: { startMonth: tenant.startMonth, endMonth: tenant.endMonth },
+    benefit: benefitTermOf(tenant, tenant.contracts),
+  });
+}
+
+export function benefitDeficitTotalOfTenants(
+  tenants: readonly TaskRunnerBenefitTenantCost[],
+  now: Date,
+): number {
   return benefitDeficitTotalYen(
     tenants.map((tenant) => ({
       aiCostYen: tenant.costYen,
       serverCostYen: tenant.elapsedMonths * BENEFIT_SERVER_COST_YEN_PER_MONTH,
-      chargedFeeYen: Array.from({ length: tenant.elapsedMonths }, (_, index) =>
-        benefitChargedFeeYen({
-          monthlySalaryYen: tenant.monthlySalaryYen,
-          monthIndex: index + 1,
-        }),
-      ).reduce((total, fee) => total + fee, 0),
+      chargedFeeYen: benefitTenantBilledFeeYen(tenant, now),
     })),
   );
+}
+
+export async function benefitDeficitTotalFind(
+  deps: TaskRunnerDependencies,
+): Promise<number> {
+  const now = deps.now();
+  const tenants = await deps.repository.listBenefitTenantCosts(now);
+  return benefitDeficitTotalOfTenants(tenants, now);
 }
 
 export async function raiseBenefitDeficitNoticeIfReached(

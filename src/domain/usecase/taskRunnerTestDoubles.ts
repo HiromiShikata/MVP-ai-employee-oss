@@ -22,7 +22,9 @@ import {
 } from "../entity/tenantAiBudget";
 import type {
   TaskRunnerAiUsageCost,
+  TaskRunnerBenefitInvoice,
   TaskRunnerBenefitTenantCost,
+  TaskRunnerContractedEmployee,
   TaskRunnerEmployee,
   TaskRunnerRepository,
   TaskRunnerTenantBudget,
@@ -38,6 +40,7 @@ export class TestTaskRunnerClock {
 
 export class InMemoryTaskRunnerRepository implements TaskRunnerRepository {
   public readonly employees = new Map<string, TaskRunnerEmployee>();
+  public readonly contractStartedAt = new Map<string, string>();
   public readonly tasks = new Map<string, Task>();
   public readonly steps = new Map<string, TaskStep>();
   public readonly stepRuns = new Map<string, TaskStepRun>();
@@ -55,6 +58,9 @@ export class InMemoryTaskRunnerRepository implements TaskRunnerRepository {
   public readonly customerConsultationOptions: CustomerConsultationOption[] =
     [];
   public readonly budgets = new Map<string, TaskRunnerTenantBudget>();
+  public readonly benefitInvoices: (TaskRunnerBenefitInvoice & {
+    tenantId: string;
+  })[] = [];
   public readonly tenants = new Set<string>();
   private readonly claimedOperatorNoticeMails = new Set<
     OperatorNotice["kind"]
@@ -479,17 +485,42 @@ export class InMemoryTaskRunnerRepository implements TaskRunnerRepository {
           range.fromIso,
           range.toIso,
         );
-        const employee = [...this.employees.values()].find(
-          (candidate) => candidate.tenantId === budget.tenantId,
-        );
+        const contracts = [...this.employees.values()]
+          .filter((candidate) => candidate.tenantId === budget.tenantId)
+          .map((employee) => ({
+            employeeId: employee.id,
+            monthlySalaryYen: employee.monthlySalaryYen ?? 0,
+            startedAt:
+              this.contractStartedAt.get(employee.id) ??
+              "2000-01-01T00:00:00.000Z",
+            endedAt: null,
+          }));
         return {
           tenantId: budget.tenantId,
-          monthlySalaryYen: employee?.monthlySalaryYen ?? 0,
+          startMonth: budget.startMonth as string,
+          endMonth: budget.endMonth as string,
+          benefitEmployeeId: budget.benefitEmployeeId ?? null,
+          contracts,
+          invoices: this.benefitInvoices
+            .filter((invoice) => invoice.tenantId === budget.tenantId)
+            .map(({ employeeId, month, amountYen }) => ({
+              employeeId,
+              month,
+              amountYen,
+            })),
           costYen: usageRows.reduce((total, row) => total + row.costYen, 0),
           elapsedMonths,
         };
       }),
     );
+  }
+
+  public async listContractedEmployees(
+    tenantId: string,
+  ): Promise<TaskRunnerContractedEmployee[]> {
+    return [...this.employees.values()]
+      .filter((employee) => employee.tenantId === tenantId)
+      .map((employee) => ({ id: employee.id, name: employee.id }));
   }
 
   public async claimOperatorNoticeMail(

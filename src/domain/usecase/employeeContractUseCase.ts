@@ -3,13 +3,20 @@ import { DomainError } from "../entity/domainError";
 import {
   EMPLOYEE_RETRIEVAL_DAYS,
   type EmployeeContractState,
+  employeeContractBilledYen,
   employeeContractEndOfMonth,
   employeeContractInvoiceMonths,
   employeeContractRetrievableUntil,
   employeeContractState,
 } from "../entity/employeeContract";
 import type { EmployeeContractInvoiceStatus } from "../entity/employeeContractInvoice";
+import { benefitTermOf } from "../entity/tenantAiBudget";
+import type { TenantBenefitRepository } from "./adapter-interface/repository/tenantBenefitRepository";
 import type { EmployeeRosterDependencies } from "./employeeRosterDependencies";
+
+export type EmployeeContractDependencies = EmployeeRosterDependencies & {
+  tenantBenefits: Pick<TenantBenefitRepository, "findTenantBudget">;
+};
 
 export type EmployeeContractView = {
   contractId: string;
@@ -29,7 +36,7 @@ export type EmployeeContractView = {
 };
 
 export async function employeeContractList(
-  dependencies: EmployeeRosterDependencies,
+  dependencies: EmployeeContractDependencies,
   actor: Actor,
 ): Promise<{ items: EmployeeContractView[] }> {
   const { tenantId } = actorRequirePermission(
@@ -37,11 +44,25 @@ export async function employeeContractList(
     "employment_contract_management",
   );
   const now = dependencies.now();
-  const [entries, occupations, invoices] = await Promise.all([
+  const [entries, occupations, invoices, budget] = await Promise.all([
     dependencies.employeeRoster.listEntries(tenantId),
     dependencies.employeeRoster.listOccupations(),
     dependencies.employeeRoster.listInvoices(tenantId),
+    dependencies.tenantBenefits.findTenantBudget(tenantId),
   ]);
+  const benefit =
+    budget?.benefitProgram === "venueHalfMonthly" &&
+    budget.startMonth !== null &&
+    budget.endMonth !== null
+      ? benefitTermOf(
+          {
+            startMonth: budget.startMonth,
+            endMonth: budget.endMonth,
+            benefitEmployeeId: budget.benefitEmployeeId ?? null,
+          },
+          entries.map((entry) => entry.contract),
+        )
+      : null;
   return {
     items: entries.map(({ employee, contract }) => ({
       contractId: contract.id,
@@ -63,7 +84,12 @@ export async function employeeContractList(
           );
           return {
             month,
-            amountYen: stored?.amountYen ?? contract.monthlySalaryYen,
+            amountYen: employeeContractBilledYen({
+              contract,
+              month,
+              benefit,
+              invoices,
+            }),
             status: stored?.status ?? "unpaid",
           };
         }),

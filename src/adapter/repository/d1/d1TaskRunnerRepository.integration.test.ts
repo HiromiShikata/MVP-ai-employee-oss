@@ -279,6 +279,7 @@ describe("D1 task runner repository", { timeout: 60000 }, () => {
       benefitProgram: "venueHalfMonthly",
       startMonth: "2027-01",
       endMonth: "2027-03",
+      benefitEmployeeId: null,
     });
     await repository.saveTenantBenefit(
       {
@@ -308,7 +309,13 @@ describe("D1 task runner repository", { timeout: 60000 }, () => {
         new Date("2027-02-01T00:00:00.000Z"),
       ),
     ).toMatchObject([
-      { tenantId, monthlySalaryYen: 0, costYen: 7, elapsedMonths: 2 },
+      {
+        tenantId,
+        benefitEmployeeId: null,
+        contracts: [],
+        costYen: 7,
+        elapsedMonths: 2,
+      },
     ]);
     await repository.insertOperatorNotice({
       id: "notice-first",
@@ -325,5 +332,127 @@ describe("D1 task runner repository", { timeout: 60000 }, () => {
     expect(
       await repository.findOperatorNotice("benefitDeficitReached"),
     ).toMatchObject({ id: "notice-first", body: "first" });
+  });
+
+  it("lists every contract of a benefit company with its salary and dates, and the contracted employees with their names", async () => {
+    const db = harness.env.DB;
+    await db
+      .prepare(
+        "INSERT INTO employees (id, tenant_id, occupation_id, name, created_at) VALUES (?, ?, ?, ?, ?)",
+      )
+      .bind(
+        "employee-second",
+        tenantId,
+        "occupation-runner",
+        "Second employee",
+        createdAt,
+      )
+      .run();
+    await db
+      .prepare(
+        "INSERT INTO employee_contracts (id, tenant_id, employee_id, monthly_salary_yen, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?)",
+      )
+      .bind(
+        "contract-runner",
+        tenantId,
+        employeeId,
+        120000,
+        "2026-12-01T00:00:00.000Z",
+        null,
+      )
+      .run();
+    await db
+      .prepare(
+        "INSERT INTO employee_contracts (id, tenant_id, employee_id, monthly_salary_yen, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?)",
+      )
+      .bind(
+        "contract-second",
+        tenantId,
+        "employee-second",
+        300000,
+        "2027-01-10T00:00:00.000Z",
+        "2027-02-28T15:00:00.000Z",
+      )
+      .run();
+    await repository.saveTenantBenefit(
+      {
+        tenantId,
+        monthlyCapYen: 72000,
+        benefitProgram: "venueHalfMonthly",
+        startMonth: "2027-01",
+        endMonth: "2027-03",
+        benefitEmployeeId: employeeId,
+      },
+      10,
+    );
+    expect(await repository.findTenantBudget(tenantId)).toMatchObject({
+      benefitEmployeeId: employeeId,
+    });
+    expect(
+      await repository.listBenefitTenantCosts(
+        new Date("2027-02-05T00:00:00.000Z"),
+      ),
+    ).toMatchObject([
+      {
+        tenantId,
+        startMonth: "2027-01",
+        endMonth: "2027-03",
+        benefitEmployeeId: employeeId,
+        elapsedMonths: 2,
+        contracts: [
+          {
+            employeeId,
+            monthlySalaryYen: 120000,
+            startedAt: "2026-12-01T00:00:00.000Z",
+            endedAt: null,
+          },
+          {
+            employeeId: "employee-second",
+            monthlySalaryYen: 300000,
+            startedAt: "2027-01-10T00:00:00.000Z",
+            endedAt: "2027-02-28T15:00:00.000Z",
+          },
+        ],
+      },
+    ]);
+    expect(await repository.listContractedEmployees(tenantId)).toEqual([
+      { id: employeeId, name: "Runner employee" },
+    ]);
+  });
+
+  it("lists the stored invoices of a benefit company with the Japan month each was issued in", async () => {
+    await repository.saveTenantBenefit(
+      {
+        tenantId,
+        monthlyCapYen: 72000,
+        benefitProgram: "venueHalfMonthly",
+        startMonth: "2027-01",
+        endMonth: "2027-03",
+        benefitEmployeeId: null,
+      },
+      10,
+    );
+    await harness.env.DB.prepare(
+      "INSERT INTO employee_contract_invoices (id, tenant_id, employee_id, amount_yen, status, issued_at) VALUES (?, ?, ?, ?, ?, ?)",
+    )
+      .bind(
+        "invoice-runner",
+        tenantId,
+        employeeId,
+        120000,
+        "unpaid",
+        "2027-01-31T15:30:00.000Z",
+      )
+      .run();
+    expect(
+      await repository.listBenefitTenantCosts(
+        new Date("2027-02-05T00:00:00.000Z"),
+      ),
+    ).toMatchObject([
+      {
+        tenantId,
+        invoices: [{ employeeId, month: "2027-02", amountYen: 120000 }],
+      },
+    ]);
   });
 });
