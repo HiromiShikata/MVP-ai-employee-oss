@@ -41,6 +41,7 @@ export type TaskProgressStep = {
   position: number;
   instruction: string;
   state: TaskStepState;
+  round?: number;
 };
 
 export type TaskProgressResult = {
@@ -62,6 +63,7 @@ export type TaskProgressResult = {
     body: string;
     requesterName: string;
     resolvedTaskResultId: string | null;
+    resolvedVersion: number | null;
   }[];
 };
 
@@ -69,6 +71,15 @@ export type TaskProgress = {
   steps: TaskProgressStep[];
   remainingMinutes: number | null;
   result: TaskProgressResult | null;
+  resultVersions: { id: string; version: number; createdAt: string }[];
+  resolvedRevisionRequests: {
+    id: string;
+    startLine: number | null;
+    endLine: number | null;
+    body: string;
+    requesterName: string;
+    requestedVersion: number;
+  }[];
 };
 
 export async function taskLoadInScope(
@@ -121,6 +132,7 @@ function stepsAt(
       : step.id === currentId
         ? "current"
         : "waiting",
+    ...(step.round === undefined ? {} : { round: step.round }),
   }));
 }
 
@@ -138,27 +150,69 @@ async function resultAt(
   dependencies: TaskProgressDependencies,
   task: TaskWithDisplay,
   boundary: string,
+  version: number | null,
 ): Promise<TaskProgressResult | null> {
   const results = await dependencies.taskResults.listByTaskId(
     task.tenantId,
     task.id,
   );
-  const [latest] = results
+  const accepted = results
     .filter(
       (result) =>
         TASK_RESULT_ACCEPTED_STATUSES.includes(result.status) &&
         result.createdAt <= boundary,
     )
     .sort((a, b) => b.version - a.version);
+  const latest =
+    version === null
+      ? accepted[0]
+      : accepted.find((result) => result.version === version);
+  if (version !== null && !latest)
+    throw new DomainError(
+      "not_found",
+      `成果の版が見つかりません: ${version}/${accepted.length}`,
+    );
   if (!latest) return null;
-  const [sources, reviews, revisionRequests] = await Promise.all([
+  const [sources, reviews, revisionRequests, allResults] = await Promise.all([
     dependencies.taskResultSources.listByTaskResultId(task.tenantId, latest.id),
     dependencies.taskResultReviews.listByTaskResultId(task.tenantId, latest.id),
     dependencies.taskResultRevisionRequests.listByTaskResultId(
       task.tenantId,
       latest.id,
     ),
+    dependencies.taskResults.listByTaskId(task.tenantId, task.id),
   ]);
+  const versionById = new Map(
+    allResults.map((result) => [result.id, result.version]),
+  );
+  const latestAcceptedVersion = accepted[0]?.version ?? null;
+  const additionalRequests =
+    latest.version === latestAcceptedVersion
+      ? (
+          await Promise.all(
+            allResults
+              .filter(
+                (result) =>
+                  result.id !== latest.id &&
+                  TASK_RESULT_ACCEPTED_STATUSES.includes(result.status) &&
+                  result.createdAt <= boundary,
+              )
+              .map((result) =>
+                dependencies.taskResultRevisionRequests.listByTaskResultId(
+                  task.tenantId,
+                  result.id,
+                ),
+              ),
+          )
+        )
+          .flat()
+          .filter((request) => request.resolvedTaskResultId === null)
+      : [];
+  const visibleRequests = [...revisionRequests, ...additionalRequests].sort(
+    (left, right) =>
+      left.createdAt.localeCompare(right.createdAt) ||
+      left.id.localeCompare(right.id),
+  );
   return {
     id: latest.id,
     version: latest.version,
@@ -180,7 +234,7 @@ async function resultAt(
         };
       }),
     ),
-    revisionRequests: revisionRequests
+    revisionRequests: visibleRequests
       .filter((request) => !(request.createdAt > boundary))
       .map((request) => ({
         id: request.id,
@@ -189,6 +243,10 @@ async function resultAt(
         body: request.body,
         requesterName: request.requesterName,
         resolvedTaskResultId: request.resolvedTaskResultId,
+        resolvedVersion:
+          request.resolvedTaskResultId === null
+            ? null
+            : (versionById.get(request.resolvedTaskResultId) ?? null),
       })),
   };
 }
@@ -197,7 +255,7 @@ export async function taskProgressGet(
   dependencies: TaskProgressDependencies,
   actor: Actor,
   taskId: string,
-  { asOf }: { asOf: string | null },
+  { asOf, version }: { asOf: string | null; version?: number | null },
 ): Promise<TaskProgress> {
   if (asOf !== null && Number.isNaN(Date.parse(asOf))) {
     throw new DomainError("invalid", "日時が正しくありません");
@@ -213,7 +271,53 @@ export async function taskProgressGet(
     task.tenantId,
     steps.map((step) => step.id),
   );
-  return {
+  const allResults = await dependencies.taskResults.listByTaskId(
+    task.tenantId,
+    task.id,
+  );
+  const resultVersions = allResults
+    .filter(
+      (result) =>
+        TASK_RESULT_ACCEPTED_STATUSES.includes(result.status) &&
+        result.createdAt <= boundary,
+    )
+    .sort((left, right) => left.version - right.version)
+    .map(({ id, version: resultVersion, createdAt }) => ({
+      id,
+      version: resultVersion,
+      createdAt,
+    }));
+  const shown = await resultAt(dependencies, task, boundary, version ?? null);
+  const resolvedRevisionRequests = [];
+  for (const result of allResults) {
+    if (
+      !TASK_RESULT_ACCEPTED_STATUSES.includes(result.status) ||
+      result.createdAt > boundary
+    )
+      continue;
+    const requests =
+      await dependencies.taskResultRevisionRequests.listByTaskResultId(
+        task.tenantId,
+        result.id,
+      );
+    for (const request of requests) {
+      if (request.resolvedTaskResultId === null) continue;
+      const resolved = allResults.find(
+        (candidate) => candidate.id === request.resolvedTaskResultId,
+      );
+      if (resolved?.version === shown?.version) {
+        resolvedRevisionRequests.push({
+          id: request.id,
+          startLine: request.startLine,
+          endLine: request.endLine,
+          body: request.body,
+          requesterName: request.requesterName,
+          requestedVersion: result.version,
+        });
+      }
+    }
+  }
+  const progress = {
     steps: stepsAt(
       steps,
       runs,
@@ -221,6 +325,9 @@ export async function taskProgressGet(
       asOf === null && task.status === "working",
     ),
     remainingMinutes: asOf === null ? remainingMinutesOf(task, now) : null,
-    result: await resultAt(dependencies, task, boundary),
+    result: shown,
+    resultVersions,
+    resolvedRevisionRequests,
   };
+  return progress;
 }

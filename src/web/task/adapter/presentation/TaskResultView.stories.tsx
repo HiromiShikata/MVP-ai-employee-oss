@@ -47,3 +47,22 @@ export const WithDrafts: Story = {
   },
 };
 export const ReadOnly: Story = { args: { revisable: false } };
+export const Revising: Story = {
+  args: {
+    revising: true,
+    result: {
+      ...meta.args.result,
+      revisionRequests: [
+        {
+          id: "revision-1",
+          startLine: 2,
+          endLine: 2,
+          body: "届くまでの時間を足す",
+          requesterName: "Owner",
+          resolvedTaskResultId: null,
+          resolvedVersion: null,
+        },
+      ],
+    },
+  },
+};

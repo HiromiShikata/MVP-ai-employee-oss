@@ -42,6 +42,7 @@ export function TaskResultView({
   failure,
   onRequestRevisions,
   initialDrafts = [],
+  revising = false,
 }: {
   result: TaskProgressResult;
   actions?: ReactNode;
@@ -50,6 +51,7 @@ export function TaskResultView({
   failure: FormFailure | null;
   onRequestRevisions: (drafts: RevisionDraft[]) => Promise<boolean>;
   initialDrafts?: RevisionDraft[];
+  revising?: boolean;
 }) {
   const [selection, setSelection] = useState<LineRange | null>(null);
   const [body, setBody] = useState("");
@@ -79,12 +81,13 @@ export function TaskResultView({
   return (
     <Card className="grid min-w-0 gap-4 p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold">
+        <h2 aria-label="成果" className="text-xl font-bold">
           成果
           <span className="ml-3 text-sm text-muted-foreground">
             版{result.version}
           </span>
         </h2>
+        {revising ? <StatusChip tone="consulting" label="直し待ち" /> : null}
         {actions}
       </div>
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
@@ -216,7 +219,9 @@ export function TaskResultView({
                             : "consulting"
                         }
                         label={
-                          request.resolvedTaskResultId ? "直した" : "直し待ち"
+                          request.resolvedVersion === null
+                            ? "直し待ち"
+                            : `版${request.resolvedVersion}で直した`
                         }
                       />
                     </span>

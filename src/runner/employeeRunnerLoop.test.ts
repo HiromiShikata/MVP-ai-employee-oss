@@ -1,10 +1,13 @@
+import { execFile } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { ScriptedEmployeeAiModel } from "@/adapter/ai/scriptedEmployeeAiModel";
 import type { Actor } from "@/domain/entity/actor";
 import type { EmployeeAiModelName } from "@/domain/entity/employeeAiModel";
+import type { TaskResultRevisionRequest } from "@/domain/entity/taskResultRevisionRequest";
 import type { EmployeeAiRequest } from "@/domain/usecase/adapter-interface/employeeAiModel";
 import type {
   TaskWorkspace,
@@ -22,7 +25,7 @@ import {
   planTaskSteps,
   startTaskStepRun,
 } from "@/domain/usecase/taskRunnerUseCase";
-
+import * as employeeRunnerLoopModule from "./employeeRunnerLoop";
 import {
   type EmployeeRunnerDependencies,
   runEmployeeLoop,
@@ -40,6 +43,7 @@ function sameCommand(
   return JSON.stringify(argv) === JSON.stringify(expected);
 }
 const employeeId = "employee-1";
+const execFileAsync = promisify(execFile);
 const engineerPipeline: TaskPipeline = {
   kind: "engineer",
   taskTypeId: "task-type-engineer",
@@ -761,6 +765,40 @@ describe("runEmployeeLoop operator answer", () => {
   });
 });
 
+describe("runEmployeeLoop delivered support text", () => {
+  it("stores each delivered support sentence as a plain result line", async () => {
+    const supportPipeline: TaskPipeline = {
+      kind: "support",
+      taskTypeId: "task-type-engineer",
+      sources: [{ id: "source-1", text: "source text" }],
+    };
+    const world = buildWorld(
+      ["task-1"],
+      {
+        work: () =>
+          JSON.stringify({
+            sentences: [
+              { text: "first sentence", sourceIds: ["source-1"] },
+              { text: "second sentence", sourceIds: ["source-1"] },
+            ],
+            readings: [],
+            consultReason: null,
+          }),
+      },
+      { pipeline: supportPipeline },
+    );
+
+    await runEmployeeLoop(world.dependencies, {
+      tenantId,
+      employeeId,
+    });
+
+    expect([...world.repository.results.values()][0]?.body).toBe(
+      "first sentence\nsecond sentence",
+    );
+  });
+});
+
 class RecordingWorkspaceFactory implements TaskWorkspaceFactory {
   public readonly createdFor: string[] = [];
   public readonly openedFor: string[] = [];
@@ -768,6 +806,7 @@ class RecordingWorkspaceFactory implements TaskWorkspaceFactory {
   public readonly openReturnsNull: boolean;
   public readonly savedBaselineSnapshot: string | null;
   public readonly currentSnapshot: string | null;
+  public readonly commands: string[][] = [];
   private workspace: TaskWorkspace | null = null;
 
   public constructor(
@@ -802,6 +841,7 @@ class RecordingWorkspaceFactory implements TaskWorkspaceFactory {
     return {
       directory: "/work/recorded",
       run: async (argv: readonly string[]) => {
+        this.commands.push([...argv]);
         if (sameCommand(argv, WORKSPACE_SNAPSHOT_COMMAND)) {
           snapshots += 1;
           return {
@@ -820,7 +860,1090 @@ class RecordingWorkspaceFactory implements TaskWorkspaceFactory {
   }
 }
 
+type RevisionWorld = ReturnType<typeof buildWorld> & {
+  revisionRequests: TaskResultRevisionRequest[];
+  resolvedRevisionRequests: Record<string, string>;
+  crashPoint: string | null;
+  revisionApplications: number;
+};
+
+async function deliveredRevisionWorld(): Promise<RevisionWorld> {
+  const world = buildWorld(["task-1"], {});
+  await runEmployeeLoop(world.dependencies, { tenantId, employeeId });
+  const task = world.repository.tasks.get("task-1");
+  if (!task) throw new Error("task-1 was not seeded");
+  world.repository.tasks.set("task-1", { ...task, status: "waiting" });
+  const previousResult = [...world.repository.results.values()][0];
+  if (!previousResult) throw new Error("task-1 result was not seeded");
+  world.repository.revisionRequests.push({
+    id: "revision-v1",
+    tenantId,
+    taskResultId: previousResult.id,
+    startLine: 2,
+    endLine: 2,
+    body: "Clarify line 2",
+    requestedByUserId: "owner",
+    resolvedTaskResultId: null,
+    createdAt: "2027-01-05T00:01:00.000Z",
+  });
+  return Object.assign(world, {
+    revisionRequests: world.repository.revisionRequests,
+    resolvedRevisionRequests: {},
+    crashPoint: null,
+    revisionApplications: 0,
+  });
+}
+
+async function runBoundedRevisionLoop(world: RevisionWorld) {
+  const gateway = world.dependencies.gateway;
+  let claims = 0;
+  const boundedGateway = Object.assign(
+    Object.create(Object.getPrototypeOf(gateway)),
+    gateway,
+    {
+      claimNextTask: async (
+        ...args: Parameters<typeof gateway.claimNextTask>
+      ) => {
+        claims += 1;
+        if (claims > 4) throw new Error("revision loop exceeded claim bound");
+        return gateway.claimNextTask(...args);
+      },
+    },
+  );
+  return runEmployeeLoop(
+    { ...world.dependencies, gateway: boundedGateway },
+    { tenantId, employeeId },
+  );
+}
+
+class PersistentRevisionWorkspace implements TaskWorkspaceFactory {
+  private readonly directories: string[] = [];
+  private createCount = 0;
+  public async create(): Promise<TaskWorkspace> {
+    const directory = mkdtempSync(join(tmpdir(), "revision-workspace-"));
+    this.directories.push(directory);
+    this.createCount += 1;
+    if (this.createCount === 1) {
+      writeFileSync(join(directory, "round-one.txt"), "round one");
+    }
+    return this.workspace(directory);
+  }
+  public async open(): Promise<TaskWorkspace | null> {
+    return null;
+  }
+  public async has(file: string): Promise<boolean> {
+    const directory = this.directories.at(-1);
+    if (!directory) return false;
+    try {
+      readFileSync(join(directory, file));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  public async write(file: string, value: string): Promise<void> {
+    const directory = this.directories.at(-1);
+    if (!directory) throw new Error("workspace was not created");
+    writeFileSync(join(directory, file), value);
+  }
+  private workspace(directory: string): TaskWorkspace {
+    return {
+      directory,
+      run: async (argv) => {
+        try {
+          const result = await execFileAsync(argv[0] ?? "", argv.slice(1), {
+            cwd: directory,
+          });
+          return { exitCode: 0, output: result.stdout || result.stderr };
+        } catch (error) {
+          const failure = error as {
+            code?: number;
+            stdout?: string;
+            stderr?: string;
+          };
+          return {
+            exitCode: typeof failure.code === "number" ? failure.code : 1,
+            output: failure.stdout || failure.stderr || "",
+          };
+        }
+      },
+      remove: async () => {
+        rmSync(directory, { recursive: true, force: true });
+      },
+      readBaselineSnapshot: async () => null,
+      saveBaselineSnapshot: async () => undefined,
+    };
+  }
+}
+
 describe("runEmployeeLoop engineer workspace", () => {
+  it("revises a delivered task instead of claiming the completed steps forever", async () => {
+    const world = buildWorld(["task-1"], {});
+    const seedDependencies = {
+      repository: world.repository,
+      now: world.clock.now,
+      newId: () => `revision-seed-${Math.random()}`,
+    };
+    const claimed = await claimNextTask(seedDependencies, {
+      tenantId,
+      employeeId,
+    });
+    expect(claimed?.task.id).toBe("task-1");
+    const steps = await planTaskSteps(seedDependencies, {
+      tenantId,
+      taskId: "task-1",
+      estimatedMinutes: 30,
+      steps: [
+        { kind: "work", instruction: "write the first version" },
+        { kind: "check", instruction: "review the first version" },
+        { kind: "deliver", instruction: "deliver the first version" },
+      ],
+    });
+    for (const step of steps) {
+      const run = await startTaskStepRun(seedDependencies, {
+        tenantId,
+        taskStepId: step.id,
+      });
+      await finishTaskStepRun(seedDependencies, {
+        tenantId,
+        taskStepRunId: run.id,
+        outcome: "passed",
+        result:
+          step.kind === "check"
+            ? JSON.stringify({ passed: true, reviews: [] })
+            : "first version",
+        error: null,
+        usages: [],
+      });
+    }
+    const task = world.repository.tasks.get("task-1");
+    if (!task) throw new Error("task was not seeded");
+    world.repository.tasks.set("task-1", { ...task, status: "waiting" });
+    world.repository.results.set("result-v1", {
+      id: "result-v1",
+      tenantId,
+      taskId: "task-1",
+      version: 1,
+      body: "first version",
+      status: "delivered",
+      createdAt: "2027-01-05T00:00:00.000Z",
+    });
+    world.repository.revisionRequests.push({
+      id: "revision-v1",
+      tenantId,
+      taskResultId: "result-v1",
+      startLine: 2,
+      endLine: 2,
+      body: "Clarify line 2",
+      requestedByUserId: "owner",
+      resolvedTaskResultId: null,
+      createdAt: "2027-01-05T00:01:00.000Z",
+    });
+    let claimCount = 0;
+    const gateway = world.dependencies.gateway;
+    const boundedGateway = Object.assign(
+      Object.create(Object.getPrototypeOf(gateway)),
+      gateway,
+      {
+        claimNextTask: async (
+          ...args: Parameters<typeof gateway.claimNextTask>
+        ) => {
+          claimCount += 1;
+          if (claimCount > 3)
+            throw new Error("revision loop exceeded claim bound");
+          return gateway.claimNextTask(...args);
+        },
+      },
+    );
+
+    const outcome = await runEmployeeLoop(
+      { ...world.dependencies, gateway: boundedGateway },
+      { tenantId, employeeId },
+    );
+
+    expect(outcome).toEqual({ delivered: ["task-1"], held: [] });
+    expect(
+      [...world.repository.results.values()].map(({ version }) => version),
+    ).toEqual([1, 2]);
+  });
+
+  it("passes the unresolved line range, request text, and previous result to revision work and reruns every review", async () => {
+    const world = await deliveredRevisionWorld();
+    const revisionCalls: string[] = [];
+    world.dependencies.models["gpt-6-luna"] = new ScriptedEmployeeAiModel(
+      async (request) => {
+        if (request.purpose === "work") revisionCalls.push(request.prompt);
+        return request.purpose === "review"
+          ? JSON.stringify({ passed: true, findings: [] })
+          : request.purpose === "plan"
+            ? passingPlan()
+            : "second version\nsecond line";
+      },
+      1,
+    );
+    await runBoundedRevisionLoop(world);
+    expect(revisionCalls.some((prompt) => prompt.includes("line 2"))).toBe(
+      true,
+    );
+    expect(
+      revisionCalls.some((prompt) => prompt.includes("Clarify line 2")),
+    ).toBe(true);
+    expect(
+      revisionCalls.some((prompt) => prompt.includes("changed the file")),
+    ).toBe(true);
+    expect(
+      [...world.repository.results.values()].map(({ version }) => version),
+    ).toEqual([1, 2]);
+    expect(world.repository.steps.size).toBeGreaterThan(3);
+    expect(
+      world.calls.filter(({ purpose }) => purpose === "review").length,
+    ).toBeGreaterThan(1);
+  });
+
+  it("requires revision work to preserve unrequested lines and revision reviews to verify every request", async () => {
+    const world = await deliveredRevisionWorld();
+    await runBoundedRevisionLoop(world);
+    const workPrompt = world.calls
+      .filter((call) => call.purpose === "work")
+      .at(-1)?.prompt;
+    const revisionReviewPrompts = world.calls
+      .filter((call) => call.purpose === "review")
+      .slice(1)
+      .map((call) => call.prompt);
+    expect(workPrompt).toContain("Clarify line 2");
+    expect(workPrompt).toMatch(/every other line|その他の行|他の行/);
+    expect(revisionReviewPrompts.length).toBeGreaterThan(0);
+    expect(
+      revisionReviewPrompts.every((prompt) => prompt.includes("first version")),
+    ).toBe(true);
+    expect(
+      revisionReviewPrompts.every((prompt) =>
+        prompt.includes("Clarify line 2"),
+      ),
+    ).toBe(true);
+    expect(
+      revisionReviewPrompts.every((prompt) =>
+        /not applied|unrequested|適用されていない|未依頼/.test(prompt),
+      ),
+    ).toBe(true);
+  });
+
+  it("leaves a request made during revision for version three", async () => {
+    const world = await deliveredRevisionWorld();
+    let injected = false;
+    world.dependencies.models["gpt-6-luna"] = new ScriptedEmployeeAiModel(
+      async (request) => {
+        if (request.purpose === "work" && !injected) {
+          injected = true;
+          world.revisionRequests.push({
+            id: "revision-during-v2",
+            tenantId,
+            taskResultId: "result-v2",
+            startLine: 1,
+            endLine: 1,
+            body: "Change the new heading",
+            requestedByUserId: "owner",
+            resolvedTaskResultId: null,
+            createdAt: "2027-01-05T00:02:00.000Z",
+          });
+        }
+        return request.purpose === "review"
+          ? JSON.stringify({ passed: true, findings: [] })
+          : request.purpose === "plan"
+            ? passingPlan()
+            : "revised output";
+      },
+      1,
+    );
+    await runBoundedRevisionLoop(world);
+    expect(
+      [...world.repository.results.values()].map(({ version }) => version),
+    ).toEqual([1, 2, 3]);
+    const resultV2 = [...world.repository.results.values()].find(
+      (result) => result.version === 2,
+    );
+    const resultV3 = [...world.repository.results.values()].find(
+      (result) => result.version === 3,
+    );
+    expect(
+      Object.fromEntries(
+        world.repository.revisionRequests.map((request) => [
+          request.id,
+          request.resolvedTaskResultId,
+        ]),
+      ),
+    ).toEqual({
+      "revision-v1": resultV2?.id,
+      "revision-during-v2": resultV3?.id,
+    });
+  });
+
+  it("uses the latest delivered version and original target text for a request made during revision", async () => {
+    const world = await deliveredRevisionWorld();
+    const firstResult = [...world.repository.results.values()][0];
+    if (!firstResult) throw new Error("initial result missing");
+    world.repository.results.set(firstResult.id, {
+      ...firstResult,
+      body: "keep this\nA target\nkeep this too",
+    });
+    world.revisionRequests[0] = {
+      ...world.revisionRequests[0],
+      startLine: 2,
+      endLine: 2,
+      body: "Apply A",
+    };
+    let injected = false;
+    let workCalls = 0;
+    const defaultModel = world.dependencies.models["gpt-6-luna"];
+    world.dependencies.models["gpt-6-luna"] = {
+      complete: async (request) => {
+        if (request.purpose === "work") {
+          workCalls += 1;
+          if (!injected) {
+            injected = true;
+            world.revisionRequests.push({
+              id: "revision-v1-b",
+              tenantId,
+              taskResultId: firstResult.id,
+              startLine: 2,
+              endLine: 2,
+              body: "Apply B",
+              requestedByUserId: "owner",
+              resolvedTaskResultId: null,
+              createdAt: "2027-01-05T00:02:00.000Z",
+            });
+          }
+        }
+        const response = await defaultModel.complete(request);
+        return request.purpose === "work"
+          ? {
+              ...response,
+              text:
+                workCalls === 1
+                  ? "keep this\nA changed\nkeep this too"
+                  : "keep this\nA changed\nB changed",
+            }
+          : response;
+      },
+    };
+
+    await runBoundedRevisionLoop(world);
+
+    const roundThreeCalls = world.calls
+      .filter((call) => call.purpose === "plan" || call.purpose === "work")
+      .slice(-2);
+    const resultV2 = [...world.repository.results.values()].find(
+      (result) => result.version === 2,
+    );
+    expect(resultV2?.body).toBe("keep this\nA changed\nkeep this too");
+    expect(roundThreeCalls).toHaveLength(2);
+    for (const call of roundThreeCalls) {
+      expect(call.prompt).toContain(resultV2?.body);
+      expect(call.prompt).toContain('"targetText":"A target"');
+    }
+  });
+
+  it("finishes only the delivered revision round's deliver step atomically", async () => {
+    const world = await deliveredRevisionWorld();
+    const task = world.repository.tasks.get("task-1");
+    if (!task) throw new Error("task was not seeded");
+    world.repository.tasks.set("task-1", { ...task, status: "working" });
+    await world.dependencies.gateway.planTaskRevisionSteps({
+      tenantId,
+      taskId: "task-1",
+      estimatedMinutes: 30,
+      steps: [
+        { kind: "work", instruction: "revise" },
+        { kind: "check", instruction: "check" },
+        { kind: "deliver", instruction: "deliver" },
+      ],
+    });
+    await world.repository.saveResult({
+      id: "result-v2",
+      tenantId,
+      taskId: "task-1",
+      version: 2,
+      round: 1,
+      body: "revised",
+      status: "passed",
+      createdAt: "2027-01-05T00:02:00.000Z",
+    });
+    const deliverStep = [...world.repository.steps.values()].find(
+      (step) => step.round === 1 && step.kind === "deliver",
+    );
+    if (!deliverStep) throw new Error("revision deliver step missing");
+    const deliverRun = await startTaskStepRun(
+      {
+        repository: world.repository,
+        now: world.clock.now,
+        newId: () => "revision-deliver-run",
+      },
+      { tenantId, taskStepId: deliverStep.id },
+    );
+
+    await world.repository.deliverTaskResultAtomic({
+      tenantId,
+      taskId: "task-1",
+      taskResultId: "result-v2",
+      revisionRequestIds: ["revision-v1"],
+    });
+
+    expect(world.repository.steps.get(deliverStep.id)?.status).toBe("done");
+    expect(world.repository.stepRuns.get(deliverRun.id)).toMatchObject({
+      endedAt: expect.any(String),
+      result: "passed",
+    });
+  });
+
+  it("keeps a request made before a stopped revision round for the resumed round", async () => {
+    const world = await deliveredRevisionWorld();
+    let injected = false;
+    world.dependencies.models["gpt-6-luna"] = new ScriptedEmployeeAiModel(
+      async (request) => {
+        if (request.purpose === "work" && !injected) {
+          injected = true;
+          world.revisionRequests.push({
+            id: "revision-during-stop",
+            tenantId,
+            taskResultId: "result-v1",
+            startLine: 1,
+            endLine: 1,
+            body: "Keep the heading concise",
+            requestedByUserId: "owner",
+            resolvedTaskResultId: null,
+            round: null,
+            createdAt: "2027-01-05T00:02:00.000Z",
+          });
+        }
+        return request.purpose === "review"
+          ? JSON.stringify({ passed: true, findings: [] })
+          : request.purpose === "plan"
+            ? passingPlan()
+            : "revised output";
+      },
+      1,
+    );
+    const finishTaskStepRun = world.dependencies.gateway.finishTaskStepRun.bind(
+      world.dependencies.gateway,
+    );
+    let stopped = false;
+    world.dependencies.gateway.finishTaskStepRun = async (input) => {
+      const result = await finishTaskStepRun(input);
+      if (!stopped) {
+        stopped = true;
+        throw new Error("runner stopped after the work step");
+      }
+      return result;
+    };
+
+    await expect(runBoundedRevisionLoop(world)).rejects.toThrow(
+      "runner stopped after the work step",
+    );
+    await runBoundedRevisionLoop(world);
+
+    const latest = [...world.repository.results.values()].sort(
+      (left, right) => right.version - left.version,
+    )[0];
+    expect(latest?.version).toBe(3);
+    expect(
+      world.calls.some(
+        (call) =>
+          call.purpose === "plan" &&
+          call.prompt.includes("Keep the heading concise"),
+      ),
+    ).toBe(true);
+    expect(
+      world.revisionRequests.find(
+        (request) => request.id === "revision-during-stop",
+      )?.resolvedTaskResultId,
+    ).toBe(latest?.id);
+    expect(
+      world.revisionRequests.find(
+        (request) => request.id === "revision-during-stop",
+      )?.round,
+    ).toBe(2);
+  });
+
+  it.each(["during revision work", "after result recording", "after delivery"])(
+    "resumes %s without applying a revision twice",
+    async (crashPoint) => {
+      const world = await deliveredRevisionWorld();
+      world.crashPoint = crashPoint;
+      world.dependencies.models["gpt-6-luna"] = new ScriptedEmployeeAiModel(
+        async (request) => {
+          if (request.purpose === "work") {
+            world.revisionApplications += 1;
+          }
+          return request.purpose === "review"
+            ? JSON.stringify({ passed: true, findings: [] })
+            : request.purpose === "plan"
+              ? passingPlan()
+              : "revised output";
+        },
+        1,
+      );
+      world.dependencies.workspaces = new RecordingWorkspaceFactory();
+      if (crashPoint === "during revision work") {
+        const startTaskStepRun =
+          world.dependencies.gateway.startTaskStepRun.bind(
+            world.dependencies.gateway,
+          );
+        let crashed = false;
+        world.dependencies.gateway.startTaskStepRun = async (input) => {
+          if (!crashed) {
+            crashed = true;
+            throw new Error("gateway call failed once");
+          }
+          return startTaskStepRun(input);
+        };
+      }
+      if (crashPoint === "after result recording") {
+        const deliverTaskResult =
+          world.dependencies.gateway.deliverTaskResult.bind(
+            world.dependencies.gateway,
+          );
+        let deliveryFailed = false;
+        world.dependencies.gateway.deliverTaskResult = async (input) => {
+          if (!deliveryFailed) {
+            deliveryFailed = true;
+            throw new Error("gateway call failed once");
+          }
+          return deliverTaskResult(input);
+        };
+        const finishTaskStepRun =
+          world.dependencies.gateway.finishTaskStepRun.bind(
+            world.dependencies.gateway,
+          );
+        let stopped = false;
+        world.dependencies.gateway.finishTaskStepRun = async (input) => {
+          const run = world.repository.stepRuns.get(input.taskStepRunId);
+          const step = run && world.repository.steps.get(run.taskStepId);
+          const result = await finishTaskStepRun(input);
+          if (!stopped && step?.kind === "deliver") {
+            stopped = true;
+            throw new Error("runner stopped after result recording");
+          }
+          return result;
+        };
+      }
+      if (crashPoint === "after delivery") {
+        const finishTaskStepRun =
+          world.dependencies.gateway.finishTaskStepRun.bind(
+            world.dependencies.gateway,
+          );
+        let crashed = false;
+        world.dependencies.gateway.finishTaskStepRun = async (input) => {
+          const run = world.repository.stepRuns.get(input.taskStepRunId);
+          const step = run && world.repository.steps.get(run.taskStepId);
+          const result = await finishTaskStepRun(input);
+          if (!crashed && step?.kind === "deliver") {
+            crashed = true;
+            throw new Error("gateway call failed once");
+          }
+          return result;
+        };
+      }
+      await expect(runBoundedRevisionLoop(world)).rejects.toThrow();
+      const resumed = await runBoundedRevisionLoop(world);
+      if (crashPoint === "after delivery") {
+        expect(resumed).toEqual({ delivered: [], held: [] });
+      } else {
+        expect(resumed).toMatchObject({ delivered: ["task-1"] });
+      }
+      expect(
+        [...world.repository.results.values()].map(({ version }) => version),
+      ).toEqual([1, 2]);
+      expect(world.revisionApplications).toBe(1);
+      expect(world.repository.revisionRequests).toHaveLength(1);
+      expect(world.repository.revisionRequests[0]?.resolvedTaskResultId).toBe(
+        [...world.repository.results.values()].find(
+          (result) => result.version === 2,
+        )?.id,
+      );
+      expect(world.repository.tasks.get("task-1")?.status).toBe("delivered");
+    },
+  );
+
+  it("restores files from the delivered version before revision work in a new workspace", async () => {
+    const world = await deliveredRevisionWorld();
+    const workspace = new PersistentRevisionWorkspace();
+    world.dependencies.workspaces = workspace;
+    world.dependencies.pipelines = [
+      { ...engineerPipeline, checkCommand: ["sh", "-c", "true"] },
+    ];
+    let sawPreviousFile = false;
+    world.dependencies.models["gpt-6-luna"] = new ScriptedEmployeeAiModel(
+      async (request) => {
+        if (request.purpose === "work") {
+          sawPreviousFile ||= await workspace.has("round-one.txt");
+          await workspace.write("round-two.txt", "created in round two");
+        }
+        return request.purpose === "review"
+          ? JSON.stringify({ passed: true, findings: [] })
+          : request.purpose === "plan"
+            ? passingPlan()
+            : "revised output";
+      },
+      1,
+    );
+    await runBoundedRevisionLoop(world);
+    expect(sawPreviousFile).toBe(true);
+  });
+
+  it("restores the delivered workspace after removal before normal revision work", async () => {
+    const world = buildWorld(
+      ["task-1"],
+      {},
+      { pipeline: { ...engineerPipeline, checkCommand: ["sh", "-c", "true"] } },
+    );
+    const workspace = new PersistentRevisionWorkspace();
+    world.dependencies.workspaces = workspace;
+    let workCalls = 0;
+    let sawPreviousFile = false;
+    world.dependencies.models["gpt-6-luna"] = new ScriptedEmployeeAiModel(
+      async (request) => {
+        if (request.purpose === "review") {
+          return JSON.stringify({ passed: true, findings: [] });
+        }
+        if (request.purpose === "plan") return passingPlan();
+        workCalls += 1;
+        if (workCalls === 1) {
+          await workspace.write("round-one.txt", "round one changed");
+        }
+        if (workCalls === 2) {
+          sawPreviousFile = await workspace.has("round-one.txt");
+          await workspace.write("round-two.txt", "created in round two");
+        }
+        return "revised output";
+      },
+      1,
+    );
+
+    await expect(
+      runEmployeeLoop(world.dependencies, { tenantId, employeeId }),
+    ).resolves.toEqual({ delivered: ["task-1"], held: [] });
+    const task = world.repository.tasks.get("task-1");
+    const previousResult = [...world.repository.results.values()][0];
+    if (!task || !previousResult) throw new Error("initial delivery missing");
+    world.repository.tasks.set("task-1", { ...task, status: "waiting" });
+    world.repository.revisionRequests.push({
+      id: "revision-after-removal",
+      tenantId,
+      taskResultId: previousResult.id,
+      startLine: 1,
+      endLine: 1,
+      body: "Revise the first line",
+      requestedByUserId: "owner",
+      resolvedTaskResultId: null,
+      round: null,
+      createdAt: "2027-01-05T00:01:00.000Z",
+    });
+
+    await expect(
+      runEmployeeLoop(world.dependencies, { tenantId, employeeId }),
+    ).resolves.toEqual({ delivered: ["task-1"], held: [] });
+    expect(workCalls).toBe(2);
+    expect(sawPreviousFile).toBe(true);
+  });
+
+  it("recovers a revision round from persisted steps when the delivered version is not one", async () => {
+    const world = await deliveredRevisionWorld();
+    const delivered = [...world.repository.results.values()][0];
+    if (!delivered) throw new Error("initial result missing");
+    world.repository.results.set(delivered.id, { ...delivered, version: 2 });
+    world.repository.results.set("draft-v1", {
+      id: "draft-v1",
+      tenantId,
+      taskId: "task-1",
+      version: 1,
+      body: "old draft",
+      status: "draft",
+      createdAt: "2027-01-05T00:00:30.000Z",
+    });
+
+    let revisionPlanCalls = 0;
+    const planTaskRevisionSteps =
+      world.dependencies.gateway.planTaskRevisionSteps.bind(
+        world.dependencies.gateway,
+      );
+    world.dependencies.gateway.planTaskRevisionSteps = async (input) => {
+      revisionPlanCalls += 1;
+      return planTaskRevisionSteps(input);
+    };
+    const finishTaskStepRun = world.dependencies.gateway.finishTaskStepRun.bind(
+      world.dependencies.gateway,
+    );
+    let stopped = false;
+    world.dependencies.gateway.finishTaskStepRun = async (input) => {
+      const finished = await finishTaskStepRun(input);
+      const stepRun = world.repository.stepRuns.get(input.taskStepRunId);
+      const step = stepRun && world.repository.steps.get(stepRun.taskStepId);
+      if (!stopped && step?.kind === "work") {
+        stopped = true;
+        throw new Error("runner stopped after the revision work step");
+      }
+      return finished;
+    };
+
+    await expect(runBoundedRevisionLoop(world)).rejects.toThrow(
+      "runner stopped after the revision work step",
+    );
+    await expect(runBoundedRevisionLoop(world)).resolves.toEqual({
+      delivered: ["task-1"],
+      held: [],
+    });
+
+    expect(revisionPlanCalls).toBe(1);
+    expect(
+      [...world.repository.results.values()]
+        .filter((result) => result.status === "delivered")
+        .map((result) => result.version)
+        .sort((left, right) => left - right),
+    ).toEqual([2, 3]);
+    expect(world.repository.results.get("draft-v1")?.status).toBe("draft");
+  });
+
+  it("restores the previous archive when the workspace is lost after revision work started", async () => {
+    const world = await deliveredRevisionWorld();
+    const initialCheckStep = [...world.repository.steps.values()].find(
+      (step) => step.kind === "check",
+    );
+    const initialCheckRun = initialCheckStep
+      ? [...world.repository.stepRuns.values()].find(
+          (run) => run.taskStepId === initialCheckStep.id,
+        )
+      : undefined;
+    if (!initialCheckRun) throw new Error("initial check run was not seeded");
+    world.repository.stepRuns.set(initialCheckRun.id, {
+      ...initialCheckRun,
+      output: JSON.stringify({
+        passed: true,
+        reviews: [],
+        workspaceSnapshot: "previous-snapshot",
+        workspaceArchive: "archive-data",
+      }),
+    });
+    const task = world.repository.tasks.get("task-1");
+    if (!task) throw new Error("task-1 was not seeded");
+    world.repository.tasks.set("task-1", {
+      ...task,
+      status: "working",
+      startedAt: "2027-01-04T00:00:00.000Z",
+    });
+    await world.dependencies.gateway.planTaskRevisionSteps({
+      tenantId,
+      taskId: "task-1",
+      estimatedMinutes: 30,
+      steps: [
+        { kind: "work", instruction: "continue the revision" },
+        { kind: "check", instruction: "check the revision" },
+        { kind: "deliver", instruction: "deliver the revision" },
+      ],
+    });
+    const workspaces = new RecordingWorkspaceFactory({
+      openReturnsNull: true,
+      savedBaselineSnapshot: "previous-snapshot",
+    });
+
+    await runEmployeeLoop(
+      { ...world.dependencies, workspaces },
+      { tenantId, employeeId },
+    );
+
+    expect(
+      workspaces.commands.some((argv) => argv.join(" ").includes("base64 -d")),
+    ).toBe(true);
+  });
+
+  it("removes a partial workspace when restoring a lost revision workspace fails", async () => {
+    const world = await deliveredRevisionWorld();
+    const initialCheckStep = [...world.repository.steps.values()].find(
+      (step) => step.kind === "check",
+    );
+    const initialCheckRun = initialCheckStep
+      ? [...world.repository.stepRuns.values()].find(
+          (run) => run.taskStepId === initialCheckStep.id,
+        )
+      : undefined;
+    if (!initialCheckRun) throw new Error("initial check run was not seeded");
+    world.repository.stepRuns.set(initialCheckRun.id, {
+      ...initialCheckRun,
+      output: JSON.stringify({
+        passed: true,
+        reviews: [],
+        workspaceSnapshot: "previous-snapshot",
+        workspaceArchive: "archive-data",
+      }),
+    });
+    const task = world.repository.tasks.get("task-1");
+    if (!task) throw new Error("task-1 was not seeded");
+    world.repository.tasks.set("task-1", {
+      ...task,
+      status: "working",
+      startedAt: "2027-01-04T00:00:00.000Z",
+    });
+    await world.dependencies.gateway.planTaskRevisionSteps({
+      tenantId,
+      taskId: "task-1",
+      estimatedMinutes: 30,
+      steps: [
+        { kind: "work", instruction: "continue the revision" },
+        { kind: "check", instruction: "check the revision" },
+        { kind: "deliver", instruction: "deliver the revision" },
+      ],
+    });
+    const workspaces = new RecordingWorkspaceFactory({
+      openReturnsNull: true,
+      savedBaselineSnapshot: "previous-snapshot",
+    });
+    const originalCreate = workspaces.create.bind(workspaces);
+    workspaces.create = async (taskId) => {
+      const workspace = await originalCreate(taskId);
+      const originalRun = workspace.run;
+      workspace.run = async (argv) => {
+        if (argv.join(" ").includes("base64 -d")) {
+          await originalRun(argv);
+          return { exitCode: 1, output: "restore failed" };
+        }
+        return originalRun(argv);
+      };
+      return workspace;
+    };
+
+    await expect(
+      runEmployeeLoop(
+        { ...world.dependencies, workspaces },
+        { tenantId, employeeId },
+      ),
+    ).rejects.toThrow("作業の場所を復元できません: restore failed");
+    expect(workspaces.removedFor).toEqual(["task-1"]);
+  });
+
+  it("reruns current-round work after workspace loss without rerunning round-zero work", async () => {
+    const world = await deliveredRevisionWorld();
+    const task = world.repository.tasks.get("task-1");
+    if (!task) throw new Error("task was not seeded");
+    world.repository.tasks.set("task-1", { ...task, status: "working" });
+    const initialWorkCalls = world.calls.filter(
+      (call) => call.purpose === "work",
+    ).length;
+    await world.dependencies.gateway.planTaskRevisionSteps({
+      tenantId,
+      taskId: "task-1",
+      estimatedMinutes: 30,
+      steps: [
+        { kind: "work", instruction: "continue the revision" },
+        { kind: "check", instruction: "check the revision" },
+        { kind: "deliver", instruction: "deliver the revision" },
+      ],
+    });
+    const revisionWorkStep = [...world.repository.steps.values()].find(
+      (step) => step.kind === "work" && step.round > 0,
+    );
+    if (!revisionWorkStep)
+      throw new Error("revision work step was not planned");
+    const runnerDependencies = {
+      repository: world.repository,
+      now: world.clock.now,
+      newId: () => `revision-run-${Math.random()}`,
+    };
+    const revisionWorkRun = await startTaskStepRun(runnerDependencies, {
+      tenantId,
+      taskStepId: revisionWorkStep.id,
+    });
+    await finishTaskStepRun(runnerDependencies, {
+      tenantId,
+      taskStepRunId: revisionWorkRun.id,
+      outcome: "passed",
+      result: "revision work completed",
+      error: null,
+      usages: [],
+    });
+
+    world.dependencies.workspaces = new RecordingWorkspaceFactory({
+      openReturnsNull: true,
+      savedBaselineSnapshot: "snapshot-0",
+    });
+    await runBoundedRevisionLoop(world);
+
+    expect(world.calls.filter((call) => call.purpose === "work").length).toBe(
+      initialWorkCalls + 1,
+    );
+  });
+
+  it("resolves a request made during a revision after a stop before recording delivery completion", async () => {
+    const world = await deliveredRevisionWorld();
+    let injected = false;
+    world.dependencies.models["gpt-6-luna"] = new ScriptedEmployeeAiModel(
+      async (request) => {
+        if (request.purpose === "work" && !injected) {
+          injected = true;
+          world.revisionRequests.push({
+            id: "revision-after-deliver-stop",
+            tenantId,
+            taskResultId: "result-v2",
+            startLine: 1,
+            endLine: 1,
+            body: "Change the new heading",
+            requestedByUserId: "owner",
+            resolvedTaskResultId: null,
+            round: null,
+            createdAt: "2027-01-05T00:02:00.000Z",
+          });
+        }
+        return request.purpose === "review"
+          ? JSON.stringify({ passed: true, findings: [] })
+          : request.purpose === "plan"
+            ? passingPlan()
+            : "revised output";
+      },
+      1,
+    );
+    const finishTaskStepRun = world.dependencies.gateway.finishTaskStepRun.bind(
+      world.dependencies.gateway,
+    );
+    let stopped = false;
+    world.dependencies.gateway.finishTaskStepRun = async (input) => {
+      const run = world.repository.stepRuns.get(input.taskStepRunId);
+      const step = run && world.repository.steps.get(run.taskStepId);
+      if (!stopped && step?.kind === "deliver") {
+        stopped = true;
+        throw new Error("runner stopped before delivery completion");
+      }
+      return finishTaskStepRun(input);
+    };
+
+    await expect(runBoundedRevisionLoop(world)).rejects.toThrow(
+      "runner stopped before delivery completion",
+    );
+    await expect(runBoundedRevisionLoop(world)).resolves.toEqual({
+      delivered: ["task-1"],
+      held: [],
+    });
+
+    expect(
+      [...world.repository.results.values()].map(({ version }) => version),
+    ).toEqual([1, 2, 3]);
+    const latest = [...world.repository.results.values()].find(
+      (result) => result.version === 3,
+    );
+    expect(
+      world.revisionRequests.find(
+        (request) => request.id === "revision-after-deliver-stop",
+      )?.resolvedTaskResultId,
+    ).toBe(latest?.id);
+  });
+
+  it("holds a task after two malformed revision plans and still processes another waiting task", async () => {
+    const world = buildWorld(["task-1"], {});
+    await expect(
+      runEmployeeLoop(world.dependencies, { tenantId, employeeId }),
+    ).resolves.toEqual({ delivered: ["task-1"], held: [] });
+
+    const task = world.repository.tasks.get("task-1");
+    const previousResult = [...world.repository.results.values()].find(
+      (result) => result.taskId === "task-1",
+    );
+    if (!task || !previousResult) throw new Error("initial delivery missing");
+    world.repository.tasks.set("task-1", { ...task, status: "waiting" });
+    seedTaskRunnerWorld(world.repository, {
+      tenantId,
+      employeeId,
+      taskIds: ["task-2"],
+    });
+    world.repository.revisionRequests.push({
+      id: "revision-malformed-plan",
+      tenantId,
+      taskResultId: previousResult.id,
+      startLine: 1,
+      endLine: 1,
+      body: "Revise the first line",
+      requestedByUserId: "owner",
+      resolvedTaskResultId: null,
+      round: null,
+      createdAt: "2027-01-05T00:01:00.000Z",
+    });
+    const defaultModel = world.dependencies.models["gpt-6-luna"];
+    let planCalls = 0;
+    let malformedRevisionPlanCalls = 0;
+    world.dependencies.models["gpt-6-luna"] = {
+      complete: async (request) => {
+        if (request.purpose === "plan") planCalls += 1;
+        if (
+          request.purpose === "plan" &&
+          request.prompt.includes("Revise the first line") &&
+          (planCalls === 1 || planCalls === 2)
+        ) {
+          malformedRevisionPlanCalls += 1;
+          return { text: "not a json reply" };
+        }
+        return defaultModel.complete(request);
+      },
+    };
+
+    await expect(
+      runEmployeeLoop(world.dependencies, { tenantId, employeeId }),
+    ).resolves.toEqual({ delivered: ["task-2"], held: ["task-1"] });
+    expect(world.repository.consultations.map((item) => item.reason)).toEqual([
+      "repeatedStepFailure",
+    ]);
+    expect(world.repository.tasks.get("task-1")?.status).toBe("held");
+    expect(malformedRevisionPlanCalls).toBe(2);
+  });
+
+  it("does not measure a resumed revision against the task's original start time", async () => {
+    const world = await deliveredRevisionWorld();
+    const task = world.repository.tasks.get("task-1");
+    if (!task) throw new Error("task-1 was not seeded");
+    world.repository.tasks.set("task-1", {
+      ...task,
+      status: "working",
+      startedAt: "2027-01-04T00:00:00.000Z",
+    });
+    await world.dependencies.gateway.planTaskRevisionSteps({
+      tenantId,
+      taskId: "task-1",
+      estimatedMinutes: 30,
+      steps: [
+        { kind: "work", instruction: "continue the revision" },
+        { kind: "check", instruction: "check the revision" },
+        { kind: "deliver", instruction: "deliver the revision" },
+      ],
+    });
+
+    await expect(
+      runEmployeeLoop(world.dependencies, { tenantId, employeeId }),
+    ).resolves.toEqual({ delivered: ["task-1"], held: [] });
+    expect(world.repository.consultations).toHaveLength(0);
+  });
+
+  it("starts a revision estimate and failure budget at the revision round", async () => {
+    const world = await deliveredRevisionWorld();
+    const firstStartedAt = world.repository.tasks.get("task-1")?.startedAt;
+    world.clock.advanceMinutes(24 * 60);
+    world.dependencies.models["gpt-6-luna"] = new ScriptedEmployeeAiModel(
+      async (request) =>
+        request.purpose === "plan"
+          ? JSON.stringify({
+              ambiguous: false,
+              decisionNeeded: null,
+              estimatedMinutes: 7,
+              steps: [{ kind: "work", instruction: "revise" }],
+            })
+          : request.purpose === "review"
+            ? JSON.stringify({ passed: true, findings: [] })
+            : "revised output",
+      1,
+    );
+    await runBoundedRevisionLoop(world);
+    expect(world.repository.tasks.get("task-1")).toMatchObject({
+      estimatedMinutes: 7,
+      estimatedFinishAt: "2027-01-06T00:07:00.000Z",
+      startedAt: firstStartedAt,
+    });
+    expect(world.repository.consultations).toHaveLength(0);
+  });
+
   it("creates the workspace once for a first-time engineer task", async () => {
     const world = buildWorld(["task-1"], {});
     const workspaces = new RecordingWorkspaceFactory();
@@ -1622,5 +2745,211 @@ describe("runEmployeeLoop cancellation", () => {
     expect(world.repository.results.get("task-1")?.status).not.toBe(
       "delivered",
     );
+  });
+
+  it("consults after three delivery failures without throwing or creating another result", async () => {
+    const world = buildWorld(["task-1"], {});
+    let deliveryFailures = 0;
+    const deliverTaskResult = world.dependencies.gateway.deliverTaskResult.bind(
+      world.dependencies.gateway,
+    );
+    world.dependencies.gateway.deliverTaskResult = async (input) => {
+      deliveryFailures += 1;
+      if (deliveryFailures <= 3) {
+        throw new Error("delivery service unavailable");
+      }
+      return deliverTaskResult(input);
+    };
+
+    await expect(
+      runEmployeeLoop(world.dependencies, { tenantId, employeeId }),
+    ).resolves.toEqual({ delivered: [], held: ["task-1"] });
+    expect(deliveryFailures).toBe(3);
+    expect(world.repository.results.size).toBe(1);
+    expect(
+      world.repository.reviews.every((entry) =>
+        [...world.repository.results.values()].some(
+          (result) => result.id === entry.review.taskResultId,
+        ),
+      ) &&
+        new Set(
+          world.repository.reviews.map(
+            (entry) => `${entry.review.taskResultId}:${entry.review.reviewer}`,
+          ),
+        ).size === world.repository.reviews.length,
+    ).toBe(true);
+    expect(world.repository.consultations).toHaveLength(1);
+  });
+
+  it("does not reuse a leftover draft result when recording a revision version", async () => {
+    const world = await deliveredRevisionWorld();
+    world.repository.results.set("draft-v2", {
+      id: "draft-v2",
+      tenantId,
+      taskId: "task-1",
+      version: 2,
+      body: "leftover draft",
+      status: "draft",
+      createdAt: "2027-01-05T00:02:00.000Z",
+    });
+
+    await runBoundedRevisionLoop(world);
+
+    expect(
+      [...world.repository.results.values()].map(({ id, version, status }) => ({
+        id,
+        version,
+        status,
+      })),
+    ).toEqual([
+      { id: expect.any(String), version: 1, status: "delivered" },
+      { id: "draft-v2", version: 2, status: "draft" },
+      { id: expect.any(String), version: 3, status: "delivered" },
+    ]);
+  });
+
+  it("keeps an archive within the workspace archive character budget", async () => {
+    const archive = "x".repeat(1_200_001);
+    let snapshots = 0;
+    const world = buildWorld(
+      ["task-1"],
+      {},
+      {
+        workspace: {
+          directory: "/work/large-archive",
+          run: async (argv) =>
+            sameCommand(argv, WORKSPACE_SNAPSHOT_COMMAND)
+              ? { exitCode: 0, output: `snapshot-${++snapshots}` }
+              : argv.join(" ").includes("tar")
+                ? { exitCode: 0, output: archive }
+                : { exitCode: 0, output: "check output" },
+          remove: async () => undefined,
+          readBaselineSnapshot: async () => null,
+          saveBaselineSnapshot: async () => undefined,
+        },
+      },
+    );
+
+    await expect(
+      runEmployeeLoop(world.dependencies, { tenantId, employeeId }),
+    ).resolves.toEqual({ delivered: ["task-1"], held: [] });
+    const checkStep = [...world.repository.steps.values()].find(
+      (step) => step.kind === "check",
+    );
+    const checkRun = checkStep
+      ? [...world.repository.stepRuns.values()].find(
+          (run) => run.taskStepId === checkStep.id && run.result === "passed",
+        )
+      : undefined;
+    expect(checkRun?.output?.length).toBeLessThanOrEqual(1_200_000);
+    const archiveLimit =
+      employeeRunnerLoopModule as typeof employeeRunnerLoopModule & {
+        WORKSPACE_ARCHIVE_MAX_CHARACTERS: number;
+      };
+    expect(archiveLimit.WORKSPACE_ARCHIVE_MAX_CHARACTERS).toBe(1_200_000);
+  });
+
+  it("consults instead of working when a lost workspace has no saved oversized archive", async () => {
+    const oversizedArchive = "x".repeat(1_200_001);
+    let snapshots = 0;
+    const initialWorkspace: TaskWorkspace = {
+      directory: "/work/oversized-archive",
+      run: async (argv) =>
+        sameCommand(argv, WORKSPACE_SNAPSHOT_COMMAND)
+          ? { exitCode: 0, output: `snapshot-${++snapshots}` }
+          : argv.join(" ").includes("tar")
+            ? { exitCode: 0, output: oversizedArchive }
+            : { exitCode: 0, output: "check output" },
+      remove: async () => undefined,
+      readBaselineSnapshot: async () => null,
+      saveBaselineSnapshot: async () => undefined,
+    };
+    const world = buildWorld(
+      ["task-1"],
+      {},
+      {
+        workspace: initialWorkspace,
+        pipeline: { ...engineerPipeline, checkCommand: ["sh", "-c", "true"] },
+      },
+    );
+    await expect(
+      runEmployeeLoop(world.dependencies, { tenantId, employeeId }),
+    ).resolves.toEqual({ delivered: ["task-1"], held: [] });
+
+    const checkStep = [...world.repository.steps.values()].find(
+      (step) => step.kind === "check",
+    );
+    const checkRun = checkStep
+      ? [...world.repository.stepRuns.values()].find(
+          (run) => run.taskStepId === checkStep.id && run.result === "passed",
+        )
+      : undefined;
+    if (!checkRun?.output) throw new Error("initial check output missing");
+    const checkOutput = JSON.parse(checkRun.output) as {
+      workspaceArchive?: string;
+      workspaceSnapshot?: string;
+    };
+    expect(checkOutput.workspaceArchive).toBeUndefined();
+
+    const task = world.repository.tasks.get("task-1");
+    const previousResult = [...world.repository.results.values()][0];
+    if (!task || !previousResult) throw new Error("initial delivery missing");
+    world.repository.tasks.set("task-1", { ...task, status: "waiting" });
+    world.repository.revisionRequests.push({
+      id: "revision-without-archive",
+      tenantId,
+      taskResultId: previousResult.id,
+      startLine: 1,
+      endLine: 1,
+      body: "Revise the first line",
+      requestedByUserId: "owner",
+      resolvedTaskResultId: null,
+      round: null,
+      createdAt: "2027-01-05T00:01:00.000Z",
+    });
+
+    let workCalls = 0;
+    const revisionWorkspace: TaskWorkspace = {
+      directory: "/work/new-empty-workspace",
+      run: async (argv) =>
+        sameCommand(argv, WORKSPACE_SNAPSHOT_COMMAND)
+          ? { exitCode: 0, output: `new-snapshot-${++snapshots}` }
+          : { exitCode: 0, output: "check output" },
+      remove: async () => undefined,
+      readBaselineSnapshot: async () => null,
+      saveBaselineSnapshot: async () => undefined,
+    };
+    world.dependencies.workspaces = {
+      create: async () => revisionWorkspace,
+      open: async () => null,
+    };
+    world.dependencies.models["gpt-6-luna"] = new ScriptedEmployeeAiModel(
+      async (request) => {
+        if (request.purpose === "work") workCalls += 1;
+        if (request.purpose === "plan") return passingPlan();
+        if (request.purpose === "review") {
+          return JSON.stringify({ passed: true, findings: [] });
+        }
+        return "changed the file";
+      },
+      1,
+    );
+
+    await expect(
+      runEmployeeLoop(world.dependencies, { tenantId, employeeId }),
+    ).resolves.toEqual({ delivered: [], held: ["task-1"] });
+    expect(workCalls).toBe(0);
+    expect(world.repository.consultations).toHaveLength(1);
+
+    const taskAfterConsultation = world.repository.tasks.get("task-1");
+    if (!taskAfterConsultation) throw new Error("task was not seeded");
+    world.repository.tasks.set("task-1", {
+      ...taskAfterConsultation,
+      status: "working",
+    });
+    await expect(
+      runEmployeeLoop(world.dependencies, { tenantId, employeeId }),
+    ).resolves.toMatchObject({ held: ["task-1"] });
+    expect(workCalls).toBe(0);
   });
 });

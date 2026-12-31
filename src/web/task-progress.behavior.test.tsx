@@ -34,6 +34,7 @@ const { cleanup, fireEvent, render, screen } = await import(
 
 import type { Actor } from "./shared/domain/types";
 import { TaskDetailPage } from "./task";
+import { TaskProgressView } from "./task/adapter/presentation/TaskProgressView";
 
 const actor = {
   id: "owner",
@@ -48,6 +49,7 @@ const actor = {
 beforeEach(() => {
   resourceData.clear();
   apiRequestMock.mockReset();
+  window.history.replaceState(null, "", "/tasks/task-1");
 });
 
 afterEach(() => cleanup());
@@ -176,5 +178,309 @@ describe("task progress screen", () => {
       target: { value: "2026-12-30T01:15" },
     });
     expect(screen.getByLabelText("日時")).toHaveValue("2026-12-30T01:15");
+  });
+
+  it("keeps the revision editor enabled when the latest result version is selected", () => {
+    resourceData.set("/api/tasks/task-1", {
+      id: "task-1",
+      title: "直しを頼む",
+      body: "本文",
+      status: "delivered",
+      employeeName: "AI 花子",
+      occupationName: "営業",
+      organizationName: "営業部",
+      createdAt: "2026-12-30T01:00:00.000Z",
+    });
+    const progress = {
+      steps: [],
+      remainingMinutes: null,
+      result: {
+        id: "result-2",
+        version: 2,
+        body: "最新版",
+        createdAt: "2026-12-30T02:00:00.000Z",
+        sources: [],
+        reviews: [],
+        revisionRequests: [],
+      },
+      resultVersions: [
+        { id: "result-1", version: 1, createdAt: "2026-12-30T01:00:00.000Z" },
+        { id: "result-2", version: 2, createdAt: "2026-12-30T02:00:00.000Z" },
+      ],
+      resolvedRevisionRequests: [],
+    };
+    resourceData.set("/api/tasks/task-1/progress", progress);
+    resourceData.set("/api/tasks/task-1/progress?version=2", progress);
+
+    render(
+      <TaskDetailPage
+        actor={actor}
+        taskId="task-1"
+        onConsultationAnswered={async () => undefined}
+      />,
+    );
+
+    fireEvent.change(screen.getByRole("combobox"), {
+      target: { value: "2" },
+    });
+    expect(
+      screen.getByRole("textbox", { name: "直してほしいこと" }),
+    ).toBeTruthy();
+  });
+
+  it("adds a history entry when switching result versions", () => {
+    const beforeLength = window.history.length;
+    resourceData.set("/api/tasks/task-1", {
+      id: "task-1",
+      title: "版を切り替える",
+      body: "本文",
+      status: "delivered",
+      employeeName: "AI 花子",
+      occupationName: "営業",
+      organizationName: "営業部",
+      createdAt: "2026-12-30T01:00:00.000Z",
+    });
+    const progress = {
+      steps: [],
+      remainingMinutes: null,
+      result: null,
+      resultVersions: [
+        { id: "result-1", version: 1, createdAt: "2026-12-30T01:00:00.000Z" },
+        { id: "result-2", version: 2, createdAt: "2026-12-30T02:00:00.000Z" },
+      ],
+      resolvedRevisionRequests: [],
+    };
+    resourceData.set("/api/tasks/task-1/progress", progress);
+    resourceData.set("/api/tasks/task-1/progress?version=2", progress);
+    render(
+      <TaskDetailPage
+        actor={actor}
+        taskId="task-1"
+        onConsultationAnswered={async () => undefined}
+      />,
+    );
+
+    fireEvent.change(screen.getByRole("combobox"), {
+      target: { value: "2" },
+    });
+    expect(window.history.length).toBe(beforeLength + 1);
+    expect(window.location.search).toBe("?version=2");
+  });
+
+  it("updates the displayed result when browser history changes the selected version", () => {
+    resourceData.set("/api/tasks/task-1", {
+      id: "task-1",
+      title: "版を戻す",
+      body: "本文",
+      status: "delivered",
+      employeeName: "AI 花子",
+      occupationName: "営業",
+      organizationName: "営業部",
+      createdAt: "2026-12-30T01:00:00.000Z",
+    });
+    const versionOne = {
+      steps: [],
+      remainingMinutes: null,
+      result: {
+        id: "result-1",
+        version: 1,
+        body: "初版の成果",
+        createdAt: "2026-12-30T01:00:00.000Z",
+        sources: [],
+        reviews: [],
+        revisionRequests: [],
+      },
+      resultVersions: [
+        { id: "result-1", version: 1, createdAt: "2026-12-30T01:00:00.000Z" },
+        { id: "result-2", version: 2, createdAt: "2026-12-30T02:00:00.000Z" },
+      ],
+      resolvedRevisionRequests: [],
+    };
+    const versionTwo = {
+      ...versionOne,
+      result: {
+        ...versionOne.result,
+        id: "result-2",
+        version: 2,
+        body: "新版の成果",
+      },
+    };
+    resourceData.set("/api/tasks/task-1/progress", versionOne);
+    resourceData.set("/api/tasks/task-1/progress?version=2", versionTwo);
+    render(
+      <TaskDetailPage
+        actor={actor}
+        taskId="task-1"
+        onConsultationAnswered={async () => undefined}
+      />,
+    );
+    fireEvent.change(screen.getByRole("combobox"), {
+      target: { value: "2" },
+    });
+    expect(screen.getByText("新版の成果")).toBeTruthy();
+    window.history.pushState(null, "", "/tasks/task-1");
+    resourceData.set("/api/tasks/task-1/progress", versionOne);
+    window.dispatchEvent(new window.PopStateEvent("popstate"));
+    expect(screen.getByText("初版の成果")).toBeTruthy();
+  });
+
+  it("shows the waiting chip for an explicit latest version and for an unresolved working task", () => {
+    const task = {
+      id: "task-1",
+      title: "直し待ちを表示する",
+      body: "本文",
+      status: "waiting",
+      employeeName: "AI 花子",
+      occupationName: "営業",
+      organizationName: "営業部",
+      createdAt: "2026-12-30T01:00:00.000Z",
+    };
+    const progress = {
+      steps: [],
+      remainingMinutes: null,
+      result: {
+        id: "result-2",
+        version: 2,
+        body: "最新版",
+        createdAt: "2026-12-30T02:00:00.000Z",
+        sources: [],
+        reviews: [],
+        revisionRequests: [
+          {
+            id: "revision-1",
+            startLine: 1,
+            endLine: 1,
+            body: "直す",
+            requesterName: "Owner",
+            resolvedTaskResultId: null,
+            resolvedVersion: null,
+          },
+        ],
+      },
+      resultVersions: [
+        { id: "result-1", version: 1, createdAt: "2026-12-30T01:00:00.000Z" },
+        { id: "result-2", version: 2, createdAt: "2026-12-30T02:00:00.000Z" },
+      ],
+      resolvedRevisionRequests: [],
+    };
+    resourceData.set("/api/tasks/task-1", task);
+    resourceData.set("/api/tasks/task-1/progress", progress);
+    resourceData.set("/api/tasks/task-1/progress?version=latest", progress);
+    window.history.replaceState(null, "", "/tasks/task-1?version=latest");
+    render(
+      <TaskDetailPage
+        actor={actor}
+        taskId="task-1"
+        onConsultationAnswered={async () => undefined}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { name: "成果" }).parentElement?.textContent,
+    ).toContain("直し待ち");
+    cleanup();
+    resourceData.set("/api/tasks/task-1", { ...task, status: "working" });
+    resourceData.set("/api/tasks/task-1/progress", progress);
+    window.history.replaceState(null, "", "/tasks/task-1");
+    render(
+      <TaskDetailPage
+        actor={actor}
+        taskId="task-1"
+        onConsultationAnswered={async () => undefined}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { name: "成果" }).parentElement?.textContent,
+    ).toContain("直し待ち");
+  });
+
+  it("does not offer receive or revision controls for an older or unknown version", () => {
+    resourceData.set("/api/tasks/task-1", {
+      id: "task-1",
+      title: "古い版を読む",
+      body: "本文",
+      status: "delivered",
+      employeeName: "AI 花子",
+      occupationName: "営業",
+      organizationName: "営業部",
+      createdAt: "2026-12-30T01:00:00.000Z",
+    });
+    const progress = {
+      steps: [],
+      remainingMinutes: null,
+      result: {
+        id: "result-1",
+        version: 1,
+        body: "旧版",
+        createdAt: "2026-12-30T01:00:00.000Z",
+        sources: [],
+        reviews: [],
+        revisionRequests: [],
+      },
+      resultVersions: [
+        { id: "result-1", version: 1, createdAt: "2026-12-30T01:00:00.000Z" },
+        { id: "result-2", version: 2, createdAt: "2026-12-30T02:00:00.000Z" },
+      ],
+      resolvedRevisionRequests: [],
+    };
+    resourceData.set("/api/tasks/task-1/progress?version=1", progress);
+    window.history.replaceState(null, "", "/tasks/task-1?version=1");
+    render(
+      <TaskDetailPage
+        actor={actor}
+        taskId="task-1"
+        onConsultationAnswered={async () => undefined}
+      />,
+    );
+    expect(screen.queryByText("受け取る")).toBeNull();
+    expect(
+      screen.queryByRole("textbox", { name: "直してほしいこと" }),
+    ).toBeNull();
+    cleanup();
+    window.history.replaceState(null, "", "/tasks/task-1?version=9");
+    resourceData.set("/api/tasks/task-1/progress?version=9", null);
+    render(
+      <TaskDetailPage
+        actor={actor}
+        taskId="task-1"
+        onConsultationAnswered={async () => undefined}
+      />,
+    );
+    expect(screen.queryByText("受け取る")).toBeNull();
+  });
+
+  it("separates progress steps by revision round", () => {
+    render(
+      <TaskProgressView
+        progress={{
+          steps: [
+            {
+              id: "step-1",
+              position: 1,
+              round: 0,
+              instruction: "初回作業",
+              state: "done",
+            },
+            {
+              id: "step-2",
+              position: 2,
+              round: 1,
+              instruction: "直し作業",
+              state: "current",
+            },
+          ],
+          remainingMinutes: null,
+          result: null,
+          resultVersions: [],
+          resolvedRevisionRequests: [],
+        }}
+        asOf=""
+        onAsOfChange={() => undefined}
+        version={null}
+        onVersionChange={() => undefined}
+      />,
+    );
+
+    expect(screen.getByText("初回")).toBeTruthy();
+    expect(screen.getByText("直し 1")).toBeTruthy();
   });
 });

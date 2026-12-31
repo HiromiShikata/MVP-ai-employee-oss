@@ -23,6 +23,7 @@ import {
   claimNextTask,
   deliverTaskResult,
   finishTaskStepRun,
+  planTaskRevisionSteps,
   planTaskSteps,
   raiseOperatorConsultation,
   recordTaskResult,
@@ -227,6 +228,22 @@ function matchPath(
     },
     {
       method: "POST",
+      pattern: /^\/runner\/tenants\/([^/]+)\/tasks\/([^/]+)\/revision-steps$/,
+      name: "planRevisionSteps",
+    },
+    {
+      method: "GET",
+      pattern: /^\/runner\/tenants\/([^/]+)\/tasks\/([^/]+)\/results$/,
+      name: "listResults",
+    },
+    {
+      method: "GET",
+      pattern:
+        /^\/runner\/tenants\/([^/]+)\/tasks\/([^/]+)\/revision-requests$/,
+      name: "listRevisionRequests",
+    },
+    {
+      method: "POST",
       pattern: /^\/runner\/tenants\/([^/]+)\/steps\/([^/]+)\/runs$/,
       name: "startRun",
     },
@@ -254,6 +271,11 @@ function matchPath(
       method: "POST",
       pattern: /^\/runner\/tenants\/([^/]+)\/results\/([^/]+)\/reviews$/,
       name: "recordReview",
+    },
+    {
+      method: "GET",
+      pattern: /^\/runner\/tenants\/([^/]+)\/results\/([^/]+)\/reviews$/,
+      name: "listReviews",
     },
     {
       method: "POST",
@@ -371,6 +393,32 @@ export async function handleRunnerRoute(
           { steps: await deps.repository.listSteps(tenantId, secondId) },
           200,
         );
+      case "planRevisionSteps": {
+        const body = await readObject(request);
+        const steps = await planTaskRevisionSteps(usecaseDependencies, {
+          tenantId,
+          taskId: secondId,
+          estimatedMinutes: integerOf(body, "estimatedMinutes"),
+          steps: parseSteps(body),
+          revisionRequestIds: stringListOf(body, "revisionRequestIds"),
+        });
+        return responseJson({ steps }, 200);
+      }
+      case "listResults":
+        return responseJson(
+          { results: await deps.repository.listResults(tenantId, secondId) },
+          200,
+        );
+      case "listRevisionRequests":
+        return responseJson(
+          {
+            requests: await deps.repository.listRevisionRequests(
+              tenantId,
+              secondId,
+            ),
+          },
+          200,
+        );
       case "answerOperatorConsultation": {
         const body = await readObject(request);
         const answered = await new OperatorConsultationAnswerUseCase(
@@ -452,12 +500,23 @@ export async function handleRunnerRoute(
         });
         return responseJson({ review }, 200);
       }
+      case "listReviews":
+        return responseJson(
+          {
+            reviews: await deps.repository.listResultReviews(
+              tenantId,
+              secondId,
+            ),
+          },
+          200,
+        );
       case "deliver": {
         const body = await readObject(request);
         const result = await deliverTaskResult(usecaseDependencies, {
           tenantId,
           taskResultId: secondId,
           requiredReviewers: stringListOf(body, "requiredReviewers"),
+          revisionRequestIds: stringListOf(body, "revisionRequestIds"),
         });
         return responseJson({ result }, 200);
       }

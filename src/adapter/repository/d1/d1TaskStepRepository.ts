@@ -7,7 +7,7 @@ export class D1TaskStepRepository implements TaskStepRepository {
   async listByTaskId(tenantId: string, taskId: string): Promise<TaskStep[]> {
     const rows = await this.database
       .prepare(
-        "SELECT id, tenant_id AS tenantId, task_id AS taskId, position, instruction FROM task_steps WHERE tenant_id = ? AND task_id = ? ORDER BY position, id",
+        "SELECT id, tenant_id AS tenantId, task_id AS taskId, position, round, instruction FROM task_steps WHERE tenant_id = ? AND task_id = ? ORDER BY position, id",
       )
       .bind(tenantId, taskId)
       .all<TaskStep>();

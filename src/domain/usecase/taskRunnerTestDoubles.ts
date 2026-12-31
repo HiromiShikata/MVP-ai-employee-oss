@@ -12,6 +12,7 @@ import type { TaskPlanningAiUsage } from "../entity/taskPlanningAiUsage";
 import type { TaskResult } from "../entity/taskResult";
 import type { TaskResultReview } from "../entity/taskResultReview";
 import type { TaskResultReviewFinding } from "../entity/taskResultReviewFinding";
+import type { TaskResultRevisionRequest } from "../entity/taskResultRevisionRequest";
 import type { TaskResultSource } from "../entity/taskResultSource";
 import type { TaskStep } from "../entity/taskStep";
 import type { TaskStepRun } from "../entity/taskStepRun";
@@ -47,6 +48,7 @@ export class InMemoryTaskRunnerRepository implements TaskRunnerRepository {
   public readonly aiUsages: TaskStepRunAiUsage[] = [];
   public readonly planningAiUsages: TaskPlanningAiUsage[] = [];
   public readonly results = new Map<string, TaskResult>();
+  public readonly revisionRequests: TaskResultRevisionRequest[] = [];
   public readonly resultSources: TaskResultSource[] = [];
   public readonly reviews: {
     review: TaskResultReview;
@@ -110,6 +112,24 @@ export class InMemoryTaskRunnerRepository implements TaskRunnerRepository {
       )
       .sort((left, right) => left.position - right.position)
       .map((task) => structuredClone(task));
+  }
+
+  public async findDeliveredRevisionTask(
+    tenantId: string,
+    employeeId: string,
+  ): Promise<Task | null> {
+    const delivered = [...this.tasks.values()].find(
+      (task) =>
+        task.tenantId === tenantId &&
+        task.employeeId === employeeId &&
+        task.status === "delivered" &&
+        this.revisionRequests.some(
+          (request) =>
+            request.tenantId === tenantId &&
+            request.resolvedTaskResultId === null,
+        ),
+    );
+    return delivered ? structuredClone(delivered) : null;
   }
 
   public async findTask(
@@ -306,11 +326,124 @@ export class InMemoryTaskRunnerRepository implements TaskRunnerRepository {
     tenantId: string,
     taskId: string,
   ): Promise<TaskResult[]> {
-    return [...this.results.values()]
+    const results = [...this.results.values()]
       .filter(
         (result) => result.tenantId === tenantId && result.taskId === taskId,
       )
       .map((result) => structuredClone(result));
+    return results;
+  }
+
+  public async listRevisionRequests(tenantId: string, taskId: string) {
+    const resultIds = new Set(
+      [...this.results.values()]
+        .filter(
+          (result) => result.tenantId === tenantId && result.taskId === taskId,
+        )
+        .map((result) => result.id),
+    );
+    return this.revisionRequests
+      .filter(
+        (request) =>
+          request.tenantId === tenantId &&
+          (resultIds.has(request.taskResultId) ||
+            request.resolvedTaskResultId === null),
+      )
+      .map((request) => structuredClone(request));
+  }
+
+  public async startTaskRevisionRound(input: {
+    tenantId: string;
+    taskId: string;
+    steps: TaskStep[];
+    revisionRequestIds?: string[];
+    estimatedMinutes: number;
+    estimatedFinishAt: string;
+  }): Promise<void> {
+    for (const step of input.steps) {
+      this.steps.set(step.id, structuredClone(step));
+    }
+    const round = input.steps[0]?.round ?? 0;
+    for (const request of this.revisionRequests) {
+      if (
+        request.tenantId === input.tenantId &&
+        (input.revisionRequestIds ?? []).includes(request.id) &&
+        request.resolvedTaskResultId === null
+      ) {
+        request.round = round;
+      }
+    }
+    const task = this.tasks.get(input.taskId);
+    if (task) {
+      this.tasks.set(input.taskId, {
+        ...task,
+        estimatedMinutes: input.estimatedMinutes,
+        estimatedFinishAt: input.estimatedFinishAt,
+      });
+    }
+  }
+
+  public async deliverTaskResultAtomic(input: {
+    tenantId: string;
+    taskId: string;
+    taskResultId: string;
+    revisionRequestIds: string[];
+  }): Promise<void> {
+    const result = this.results.get(input.taskResultId);
+    const task = this.tasks.get(input.taskId);
+    if (
+      !result ||
+      !task ||
+      result.tenantId !== input.tenantId ||
+      !["working", "delivered"].includes(task.status)
+    )
+      return;
+    this.results.set(result.id, { ...result, status: "delivered" });
+    for (const request of this.revisionRequests) {
+      if (
+        request.tenantId === input.tenantId &&
+        input.revisionRequestIds.includes(request.id) &&
+        request.resolvedTaskResultId === null
+      ) {
+        request.resolvedTaskResultId = input.taskResultId;
+      }
+    }
+    const deliveredRound = result.round ?? 0;
+    for (const step of this.steps.values()) {
+      if (
+        step.tenantId === input.tenantId &&
+        step.taskId === input.taskId &&
+        step.round === deliveredRound &&
+        step.kind === "deliver"
+      ) {
+        this.steps.set(step.id, { ...step, status: "done" });
+        for (const run of this.stepRuns.values()) {
+          if (
+            run.tenantId === input.tenantId &&
+            run.taskStepId === step.id &&
+            run.endedAt === null
+          ) {
+            this.stepRuns.set(run.id, {
+              ...run,
+              endedAt: new Date().toISOString(),
+              result: "passed",
+              output: run.output ?? "",
+              error: null,
+            });
+          }
+        }
+      }
+    }
+    const unresolved = this.revisionRequests.some(
+      (request) =>
+        request.tenantId === input.tenantId &&
+        request.resolvedTaskResultId === null,
+    );
+    this.tasks.set(input.taskId, {
+      ...task,
+      status: unresolved ? "waiting" : "delivered",
+      heldReason: null,
+    });
   }
 
   public async findResult(

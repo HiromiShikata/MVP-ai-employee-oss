@@ -107,7 +107,15 @@ export const taskRoutes: {
           scopedDependencies(c.dependencies, actor),
           actor,
           parameter(c),
-          { asOf: c.url.searchParams.get("asOf") },
+          {
+            asOf: c.url.searchParams.get("asOf"),
+            version:
+              c.url.searchParams.get("version") === "latest"
+                ? null
+                : c.url.searchParams.has("version")
+                  ? Number(c.url.searchParams.get("version"))
+                  : null,
+          },
         ),
       ),
   },

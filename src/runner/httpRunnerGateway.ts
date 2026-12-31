@@ -20,6 +20,7 @@ import type {
   RunnerClaimedTask,
   RunnerGateway,
   RunnerReviewInput,
+  RunnerRevisionRequest,
   RunnerUsage,
 } from "./runnerGateway";
 
@@ -125,6 +126,43 @@ export class HttpRunnerGateway implements RunnerGateway {
     return body.steps;
   }
 
+  public async listResults(
+    tenantId: string,
+    taskId: string,
+  ): Promise<TaskResult[]> {
+    const body = await this.call<{ results: TaskResult[] }>(
+      "GET",
+      `${this.tenantPath(tenantId)}/tasks/${encodeURIComponent(taskId)}/results`,
+    );
+    return body.results;
+  }
+
+  public async listRevisionRequests(
+    tenantId: string,
+    taskId: string,
+  ): Promise<RunnerRevisionRequest[]> {
+    const body = await this.call<{ requests: RunnerRevisionRequest[] }>(
+      "GET",
+      `${this.tenantPath(tenantId)}/tasks/${encodeURIComponent(taskId)}/revision-requests`,
+    );
+    return body.requests;
+  }
+
+  public async planTaskRevisionSteps(
+    input: Parameters<RunnerGateway["planTaskRevisionSteps"]>[0],
+  ): Promise<TaskStep[]> {
+    const body = await this.call<{ steps: TaskStep[] }>(
+      "POST",
+      `${this.tenantPath(input.tenantId)}/tasks/${encodeURIComponent(input.taskId)}/revision-steps`,
+      {
+        estimatedMinutes: input.estimatedMinutes,
+        steps: input.steps,
+        revisionRequestIds: input.revisionRequestIds,
+      },
+    );
+    return body.steps;
+  }
+
   public async startTaskStepRun(input: {
     tenantId: string;
     taskStepId: string;
@@ -209,15 +247,32 @@ export class HttpRunnerGateway implements RunnerGateway {
     return body.review;
   }
 
+  public async listTaskResultReviews(tenantId: string, taskResultId: string) {
+    const body = await this.call<{
+      reviews: {
+        review: TaskResultReview;
+        findings: RunnerReviewInput["findings"];
+      }[];
+    }>(
+      "GET",
+      `${this.tenantPath(tenantId)}/results/${encodeURIComponent(taskResultId)}/reviews`,
+    );
+    return body.reviews;
+  }
+
   public async deliverTaskResult(input: {
     tenantId: string;
     taskResultId: string;
     requiredReviewers: string[];
+    revisionRequestIds: string[];
   }): Promise<TaskResult> {
     const body = await this.call<{ result: TaskResult }>(
       "POST",
       `${this.tenantPath(input.tenantId)}/results/${encodeURIComponent(input.taskResultId)}/deliver`,
-      { requiredReviewers: input.requiredReviewers },
+      {
+        requiredReviewers: input.requiredReviewers,
+        revisionRequestIds: input.revisionRequestIds,
+      },
     );
     return body.result;
   }
