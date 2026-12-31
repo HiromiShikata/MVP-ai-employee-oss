@@ -1,0 +1,107 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { type Env, handleRequest } from "@/worker/index";
+
+function fakeEnv(assetBody: string): Env {
+  return {
+    ASSETS: {
+      fetch: async () => new Response(assetBody, { status: 200 }),
+    } as unknown as Fetcher,
+    DB: {} as D1Database,
+    FILES: {} as R2Bucket,
+  };
+}
+
+function unavailableDatabaseEnv(overrides: Partial<Env> = {}): Env {
+  return {
+    ...fakeEnv("asset"),
+    DB: {
+      prepare: () => {
+        throw new Error("D1 unavailable");
+      },
+    } as unknown as D1Database,
+    ...overrides,
+  };
+}
+
+describe("handleRequest", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    {
+      path: "/api/health",
+      expectedStatus: 200,
+      expectedBody: { status: "ok" },
+    },
+  ])(
+    "answers $path with the JSON body $expectedBody",
+    async ({ path, expectedStatus, expectedBody }) => {
+      const response = await handleRequest(
+        new Request(`https://example.test${path}`),
+        fakeEnv("asset"),
+      );
+
+      expect(response.status).toBe(expectedStatus);
+      expect(await response.json()).toEqual(expectedBody);
+    },
+  );
+
+  it("passes other paths to the static asset binding", async () => {
+    const response = await handleRequest(
+      new Request("https://example.test/login"),
+      fakeEnv("<html>app</html>"),
+    );
+
+    expect(await response.text()).toBe("<html>app</html>");
+  });
+
+  it("answers an unhandled error with the same 500 body and no report header when OPERATOR_EMAIL is unset", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = await handleRequest(
+      new Request("https://example.test/api/users", {
+        headers: { cookie: "session=abc" },
+      }),
+      unavailableDatabaseEnv(),
+    );
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "処理に失敗しました" });
+    expect(response.headers.get("x-error-report-id")).toBeNull();
+    expect(logged).toHaveBeenCalled();
+  });
+
+  it("returns the report id header and the unchanged 500 body when the operator mail cannot be sent", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = await handleRequest(
+      new Request("https://example.test/api/users", {
+        headers: { cookie: "session=abc" },
+      }),
+      unavailableDatabaseEnv({ OPERATOR_EMAIL: "operator@example.test" }),
+    );
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "処理に失敗しました" });
+    expect(response.headers.get("x-error-report-id")).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    );
+    expect(logged).toHaveBeenCalledWith(
+      "operator error report was not delivered",
+      expect.any(String),
+      new Error("D1 unavailable"),
+    );
+  });
+
+  it("does not report an expected domain error", async () => {
+    const response = await handleRequest(
+      new Request("https://example.test/api/users"),
+      unavailableDatabaseEnv({ OPERATOR_EMAIL: "operator@example.test" }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get("x-error-report-id")).toBeNull();
+  });
+});
