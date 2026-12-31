@@ -5,6 +5,7 @@ import type {
   EmployeeAiModelName,
   OperatorSelectableAiModelName,
 } from "../../../domain/entity/employeeAiModel";
+import { employeeContractMonth } from "../../../domain/entity/employeeContract";
 import type {
   OperatorConsultation,
   OperatorConsultationMessage,
@@ -29,7 +30,10 @@ import type { TaskStepRunAiUsage } from "../../../domain/entity/taskStepRunAiUsa
 import { elapsedBenefitMonths } from "../../../domain/entity/tenantAiBudget";
 import type {
   TaskRunnerAiUsageCost,
+  TaskRunnerBenefitContract,
+  TaskRunnerBenefitInvoice,
   TaskRunnerBenefitTenantCost,
+  TaskRunnerContractedEmployee,
   TaskRunnerEmployee,
   TaskRunnerRepository,
   TaskRunnerTenantBudget,
@@ -692,7 +696,7 @@ export class D1TaskRunnerRepository implements TaskRunnerRepository {
   public async saveTenantBudget(budget: TaskRunnerTenantBudget): Promise<void> {
     await this.database
       .prepare(
-        "INSERT INTO tenant_ai_budgets (tenant_id, monthly_cap_yen, benefit_program, start_month, end_month) VALUES (?, ?, ?, ?, ?) ON CONFLICT(tenant_id) DO UPDATE SET monthly_cap_yen = excluded.monthly_cap_yen, benefit_program = excluded.benefit_program, start_month = excluded.start_month, end_month = excluded.end_month",
+        "INSERT INTO tenant_ai_budgets (tenant_id, monthly_cap_yen, benefit_program, start_month, end_month, benefit_employee_id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(tenant_id) DO UPDATE SET monthly_cap_yen = excluded.monthly_cap_yen, benefit_program = excluded.benefit_program, start_month = excluded.start_month, end_month = excluded.end_month, benefit_employee_id = excluded.benefit_employee_id",
       )
       .bind(
         budget.tenantId,
@@ -700,6 +704,7 @@ export class D1TaskRunnerRepository implements TaskRunnerRepository {
         budget.benefitProgram,
         budget.startMonth ?? null,
         budget.endMonth ?? null,
+        budget.benefitEmployeeId ?? null,
       )
       .run();
   }
@@ -719,13 +724,14 @@ export class D1TaskRunnerRepository implements TaskRunnerRepository {
   ): Promise<boolean> {
     const result = await this.database
       .prepare(
-        "UPDATE tenant_ai_budgets SET monthly_cap_yen = ?, benefit_program = ?, start_month = ?, end_month = ? WHERE tenant_id = ?",
+        "UPDATE tenant_ai_budgets SET monthly_cap_yen = ?, benefit_program = ?, start_month = ?, end_month = ?, benefit_employee_id = ? WHERE tenant_id = ?",
       )
       .bind(
         budget.monthlyCapYen,
         budget.benefitProgram,
         budget.startMonth,
         budget.endMonth,
+        budget.benefitEmployeeId ?? null,
         budget.tenantId,
       )
       .run();
@@ -738,7 +744,7 @@ export class D1TaskRunnerRepository implements TaskRunnerRepository {
     if ((count?.count ?? 0) >= tenantLimit) return false;
     await this.database
       .prepare(
-        "INSERT INTO tenant_ai_budgets (tenant_id, monthly_cap_yen, benefit_program, start_month, end_month) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO tenant_ai_budgets (tenant_id, monthly_cap_yen, benefit_program, start_month, end_month, benefit_employee_id) VALUES (?, ?, ?, ?, ?, ?)",
       )
       .bind(
         budget.tenantId,
@@ -746,6 +752,7 @@ export class D1TaskRunnerRepository implements TaskRunnerRepository {
         budget.benefitProgram,
         budget.startMonth,
         budget.endMonth,
+        budget.benefitEmployeeId ?? null,
       )
       .run();
     return true;
@@ -758,20 +765,67 @@ export class D1TaskRunnerRepository implements TaskRunnerRepository {
       .prepare(
         `SELECT b.tenant_id AS tenantId,
            b.start_month AS startMonth,
-           COALESCE((SELECT c.monthly_salary_yen FROM employee_contracts c WHERE c.tenant_id = b.tenant_id AND c.ended_at IS NULL ORDER BY c.started_at DESC LIMIT 1), 0) AS monthlySalaryYen
+           b.end_month AS endMonth,
+           b.benefit_employee_id AS benefitEmployeeId
          FROM tenant_ai_budgets b
          WHERE b.benefit_program = 'venueHalfMonthly' AND b.start_month IS NOT NULL AND b.end_month IS NOT NULL`,
       )
       .all<{
         tenantId: string;
         startMonth: string;
-        monthlySalaryYen: number;
+        endMonth: string;
+        benefitEmployeeId: string | null;
       }>();
+    const invoiceRows = await this.database
+      .prepare(
+        `SELECT i.tenant_id AS tenantId,
+           i.employee_id AS employeeId,
+           i.amount_yen AS amountYen,
+           i.issued_at AS issuedAt
+         FROM employee_contract_invoices i
+         JOIN tenant_ai_budgets b ON b.tenant_id = i.tenant_id
+         WHERE b.benefit_program = 'venueHalfMonthly' AND b.start_month IS NOT NULL AND b.end_month IS NOT NULL`,
+      )
+      .all<{
+        tenantId: string;
+        employeeId: string;
+        amountYen: number;
+        issuedAt: string;
+      }>();
+    const invoicesByTenant = new Map<string, TaskRunnerBenefitInvoice[]>();
+    for (const row of invoiceRows.results) {
+      invoicesByTenant.set(row.tenantId, [
+        ...(invoicesByTenant.get(row.tenantId) ?? []),
+        {
+          employeeId: row.employeeId,
+          month: employeeContractMonth(new Date(row.issuedAt)),
+          amountYen: row.amountYen,
+        },
+      ]);
+    }
     return Promise.all(
       budgets.results.map(async (budget) => {
         const elapsedMonths = elapsedBenefitMonths(budget.startMonth, now);
+        const invoices = invoicesByTenant.get(budget.tenantId) ?? [];
+        const contracts = await this.database
+          .prepare(
+            `SELECT c.employee_id AS employeeId,
+               c.monthly_salary_yen AS monthlySalaryYen,
+               c.started_at AS startedAt,
+               c.ended_at AS endedAt
+             FROM employee_contracts c
+             WHERE c.tenant_id = ?`,
+          )
+          .bind(budget.tenantId)
+          .all<TaskRunnerBenefitContract>();
         if (elapsedMonths === 0) {
-          return { ...budget, costYen: 0, elapsedMonths };
+          return {
+            ...budget,
+            contracts: contracts.results,
+            invoices,
+            costYen: 0,
+            elapsedMonths,
+          };
         }
         const [year = 0, month = 1] = budget.startMonth.split("-").map(Number);
         const from = new Date(
@@ -790,9 +844,31 @@ export class D1TaskRunnerRepository implements TaskRunnerRepository {
           )
           .bind(budget.tenantId, budget.tenantId, from, toIso)
           .first<{ costYen: number }>();
-        return { ...budget, costYen: usage?.costYen ?? 0, elapsedMonths };
+        return {
+          ...budget,
+          contracts: contracts.results,
+          invoices,
+          costYen: usage?.costYen ?? 0,
+          elapsedMonths,
+        };
       }),
     );
+  }
+
+  public async listContractedEmployees(
+    tenantId: string,
+  ): Promise<TaskRunnerContractedEmployee[]> {
+    const result = await this.database
+      .prepare(
+        `SELECT e.id AS id, e.name AS name
+         FROM employee_contracts c
+         JOIN employees e ON e.id = c.employee_id
+         WHERE c.tenant_id = ? AND c.ended_at IS NULL
+         ORDER BY c.started_at, e.id`,
+      )
+      .bind(tenantId)
+      .all<TaskRunnerContractedEmployee>();
+    return result.results;
   }
 
   public async findOperatorNotice(
@@ -842,7 +918,7 @@ export class D1TaskRunnerRepository implements TaskRunnerRepository {
   ): Promise<TaskRunnerTenantBudget | null> {
     return this.database
       .prepare(
-        "SELECT tenant_id AS tenantId, monthly_cap_yen AS monthlyCapYen, benefit_program AS benefitProgram, start_month AS startMonth, end_month AS endMonth FROM tenant_ai_budgets WHERE tenant_id = ?",
+        "SELECT tenant_id AS tenantId, monthly_cap_yen AS monthlyCapYen, benefit_program AS benefitProgram, start_month AS startMonth, end_month AS endMonth, benefit_employee_id AS benefitEmployeeId FROM tenant_ai_budgets WHERE tenant_id = ?",
       )
       .bind(tenantId)
       .first<TaskRunnerTenantBudget>();

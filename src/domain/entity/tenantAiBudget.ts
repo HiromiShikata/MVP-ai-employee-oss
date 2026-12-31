@@ -1,3 +1,21 @@
+import {
+  type BenefitTerm,
+  type EmployeeContract,
+  employeeContractBilledYen,
+  employeeContractInvoiceMonths,
+} from "./employeeContract";
+import type { EmployeeContractInvoice } from "./employeeContractInvoice";
+
+export type BillableContract = Pick<
+  EmployeeContract,
+  "employeeId" | "monthlySalaryYen" | "startedAt" | "endedAt"
+>;
+
+export type BillableInvoice = Pick<
+  EmployeeContractInvoice,
+  "employeeId" | "month" | "amountYen"
+>;
+
 export const BENEFIT_DEFICIT_NOTIFY_YEN = 1800000;
 export const BENEFIT_MONTH_COUNT = 3;
 export const BENEFIT_MONTHLY_CAP_YEN = 72000;
@@ -84,14 +102,57 @@ export function jstMonthsRangeIso(
   };
 }
 
-export function benefitChargedFeeYen(input: {
-  monthlySalaryYen: number;
-  monthIndex: number;
+export function benefitTermOf(
+  period: {
+    startMonth: string;
+    endMonth: string;
+    benefitEmployeeId: string | null;
+  },
+  contracts: readonly Pick<EmployeeContract, "employeeId" | "startedAt">[],
+): BenefitTerm | null {
+  const firstHired = [...contracts].sort(
+    (left, right) =>
+      left.startedAt.localeCompare(right.startedAt) ||
+      left.employeeId.localeCompare(right.employeeId),
+  )[0];
+  const employeeId = period.benefitEmployeeId ?? firstHired?.employeeId ?? null;
+  if (employeeId === null) return null;
+  return {
+    employeeId,
+    startMonth: period.startMonth,
+    endMonth: period.endMonth,
+  };
+}
+
+export function benefitBilledFeeYen(input: {
+  contracts: readonly BillableContract[];
+  invoices?: readonly BillableInvoice[];
+  now: Date;
+  period: { startMonth: string; endMonth: string };
+  benefit: BenefitTerm | null;
 }): number {
-  if (input.monthIndex <= BENEFIT_MONTH_COUNT) {
-    return Math.floor(input.monthlySalaryYen / 2);
-  }
-  return input.monthlySalaryYen;
+  const invoices = input.invoices ?? [];
+  return input.contracts.reduce(
+    (total, contract) =>
+      total +
+      employeeContractInvoiceMonths(contract, input.now)
+        .filter(
+          (month) =>
+            month >= input.period.startMonth && month <= input.period.endMonth,
+        )
+        .reduce(
+          (sum, month) =>
+            sum +
+            employeeContractBilledYen({
+              contract,
+              month,
+              benefit: input.benefit,
+              invoices,
+            }),
+          0,
+        ),
+    0,
+  );
 }
 
 export function benefitDeficitTotalYen(

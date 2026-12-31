@@ -7,7 +7,10 @@ import {
   benefitEndMonth,
 } from "../entity/tenantAiBudget";
 import type { AuditLogRepository } from "./adapter-interface/repository/auditLogRepository";
-import type { TaskRunnerTenantBudget } from "./adapter-interface/repository/taskRunnerRepository";
+import type {
+  TaskRunnerContractedEmployee,
+  TaskRunnerTenantBudget,
+} from "./adapter-interface/repository/taskRunnerRepository";
 import type { TenantBenefitRepository } from "./adapter-interface/repository/tenantBenefitRepository";
 import { auditLogAppend } from "./auditLogUseCase";
 import type { TaskRunnerDependencies } from "./taskRunnerUseCase";
@@ -63,7 +66,7 @@ function repositoryOf(
 export async function tenantBenefitUpdate(
   deps: TenantBenefitDependencies,
   actor: Actor,
-  input: { tenantId: string; startMonth: string },
+  input: { tenantId: string; startMonth: string; employeeId?: string | null },
 ): Promise<TaskRunnerTenantBudget> {
   actorRequireSuperAdmin(actor);
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.startMonth))
@@ -71,12 +74,18 @@ export async function tenantBenefitUpdate(
   const repository = repositoryOf(deps);
   if (!((await repository.tenantExists?.(input.tenantId)) ?? false))
     throw new DomainError("not_found", "会社が見つかりません");
+  const employees = await repository.listContractedEmployees(input.tenantId);
+  const benefitEmployeeId = benefitEmployeeIdChosen(
+    employees,
+    input.employeeId,
+  );
   const budget: TaskRunnerTenantBudget = {
     tenantId: input.tenantId,
     monthlyCapYen: BENEFIT_MONTHLY_CAP_YEN,
     benefitProgram: "venueHalfMonthly",
     startMonth: input.startMonth,
     endMonth: benefitEndMonth(input.startMonth),
+    benefitEmployeeId,
   };
   let saved = false;
   if (repository.saveTenantBenefit) {
@@ -98,6 +107,32 @@ export async function tenantBenefitUpdate(
     },
   );
   return budget;
+}
+
+function benefitEmployeeIdChosen(
+  employees: readonly TaskRunnerContractedEmployee[],
+  chosen: string | null | undefined,
+): string | null {
+  if (chosen) {
+    if (!employees.some((employee) => employee.id === chosen))
+      throw new DomainError(
+        "invalid",
+        "特典の対象は、その会社に契約中の AI社員から選んでください",
+      );
+    return chosen;
+  }
+  if (employees.length > 1)
+    throw new DomainError("invalid", "特典の対象の AI社員を選んでください");
+  return employees[0]?.id ?? null;
+}
+
+export async function tenantBenefitEmployeesFind(
+  deps: TenantBenefitDependencies,
+  actor: Actor,
+  input: { tenantId: string },
+): Promise<TaskRunnerContractedEmployee[]> {
+  actorRequireSuperAdmin(actor);
+  return repositoryOf(deps).listContractedEmployees(input.tenantId);
 }
 
 export async function tenantBenefitFind(

@@ -12,6 +12,7 @@ import type {
   EmployeeRosterRepository,
 } from "./adapter-interface/repository/employeeRosterRepository";
 import type { OrganizationRepository } from "./adapter-interface/repository/organizationRepository";
+import type { TenantBenefitRepository } from "./adapter-interface/repository/tenantBenefitRepository";
 import type { UserRepository } from "./adapter-interface/repository/userRepository";
 import {
   employeeContractEnd,
@@ -229,8 +230,11 @@ class FakeOrganizations implements OrganizationRepository {
 const deps = (
   roster: FakeRoster,
   now = new Date("2026-12-30T00:00:00.000Z"),
-): EmployeeRosterDependencies => ({
+): EmployeeRosterDependencies & {
+  tenantBenefits: Pick<TenantBenefitRepository, "findTenantBudget">;
+} => ({
   employeeRoster: roster,
+  tenantBenefits: { findTenantBudget: async () => null },
   organizations: new FakeOrganizations(),
   users: {
     organizationIds: async () => ["own"],
@@ -510,6 +514,83 @@ describe("employee roster use cases", () => {
     expect(roster.deleted).toEqual(
       expect.arrayContaining(["e-own", "e-child", "e-viewable", "e-unrelated"]),
     );
+  });
+
+  it("keeps stored invoice amounts outside the benefit months and halves the target inside them", async () => {
+    const roster = new FakeRoster();
+    const target = roster.entries[0];
+    target.contract = contract("c-target", target.employee.id, null);
+    target.contract.startedAt = "2026-11-01T00:00:00.000Z";
+    roster.invoices.push(
+      {
+        id: "i-dec",
+        tenantId: "tenant-a",
+        employeeId: target.employee.id,
+        month: "2026-12",
+        amountYen: 120000,
+        status: "unpaid",
+        issuedAt: "2026-12-01T00:00:00.000Z",
+      },
+      {
+        id: "i-jan",
+        tenantId: "tenant-a",
+        employeeId: target.employee.id,
+        month: "2027-01",
+        amountYen: 110000,
+        status: "unpaid",
+        issuedAt: "2027-01-01T00:00:00.000Z",
+      },
+    );
+    const result = await employeeContractList(
+      {
+        ...deps(roster, new Date("2027-01-15T00:00:00.000Z")),
+        tenantBenefits: {
+          findTenantBudget: async () => ({
+            tenantId: "tenant-a",
+            monthlyCapYen: 72000,
+            benefitProgram: "venueHalfMonthly" as const,
+            startMonth: "2026-12",
+            endMonth: "2026-12",
+            benefitEmployeeId: target.employee.id,
+          }),
+        },
+      },
+      actor("employment_contract_management"),
+    );
+    expect(result.items[0].invoices).toEqual([
+      { month: "2027-01", amountYen: 110000, status: "unpaid" },
+      { month: "2026-12", amountYen: 70000, status: "unpaid" },
+      { month: "2026-11", amountYen: 140000, status: "unpaid" },
+    ]);
+  });
+
+  it("bills the benefit target at half on the contract screen only inside the benefit months", async () => {
+    const roster = new FakeRoster();
+    const target = roster.entries[0];
+    target.contract = contract("c-target", target.employee.id, null);
+    target.contract.monthlySalaryYen = 120000;
+    target.contract.startedAt = "2026-12-01T00:00:00.000Z";
+    const benefitDeps = {
+      ...deps(roster, new Date("2027-01-15T00:00:00.000Z")),
+      tenantBenefits: {
+        findTenantBudget: async () => ({
+          tenantId: "tenant-a",
+          monthlyCapYen: 72000,
+          benefitProgram: "venueHalfMonthly" as const,
+          startMonth: "2026-12",
+          endMonth: "2027-02",
+          benefitEmployeeId: target.employee.id,
+        }),
+      },
+    };
+    const result = await employeeContractList(
+      benefitDeps,
+      actor("employment_contract_management"),
+    );
+    expect(result.items[0].invoices).toEqual([
+      { month: "2027-01", amountYen: 60000, status: "unpaid" },
+      { month: "2026-12", amountYen: 60000, status: "unpaid" },
+    ]);
   });
 
   it("keeps contract billing visible, including expired contracts and retrieval period", async () => {

@@ -23,6 +23,7 @@ import {
   operatorTaskTypeUpdate,
 } from "../../../../domain/usecase/operatorOccupationUseCase";
 import {
+  tenantBenefitEmployeesFind,
   tenantBenefitFind,
   tenantBenefitUpdate,
 } from "../../../../domain/usecase/tenantAiBudgetUseCase";
@@ -263,10 +264,13 @@ export const operatorRoutes: OperatorRoute[] = [
       const body = await requestBodyRead(context.request);
       const startMonth =
         typeof body.startMonth === "string" ? body.startMonth : "";
+      const employeeId =
+        typeof body.employeeId === "string" ? body.employeeId : null;
       return responseJson({
         benefit: await tenantBenefitUpdate(context.dependencies, actor, {
           tenantId: context.parameters[0] ?? "",
           startMonth,
+          employeeId,
         }),
       });
     },
@@ -274,11 +278,18 @@ export const operatorRoutes: OperatorRoute[] = [
   operatorRoute(
     "GET",
     /^\/api\/operator\/tenants\/([^/]+)\/benefit$/,
-    async (context, actor) =>
-      responseJson({
+    async (context, actor) => {
+      const tenantId = context.parameters[0] ?? "";
+      return responseJson({
         benefit: await tenantBenefitFind(context.dependencies, actor, {
-          tenantId: context.parameters[0] ?? "",
+          tenantId,
         }),
-      }),
+        employees: await tenantBenefitEmployeesFind(
+          context.dependencies,
+          actor,
+          { tenantId },
+        ),
+      });
+    },
   ),
 ];

@@ -57,6 +57,11 @@ export const WithBenefit: Story = {
         tenantName={tenant.name}
         startMonth="2026-12"
         onStartMonthChange={() => {}}
+        employees={[
+          { id: `${tenant.id}-employee`, name: "オープン系エンジニア 1" },
+        ]}
+        employeeId={`${tenant.id}-employee`}
+        onEmployeeIdChange={() => {}}
         onApply={() => {}}
         appliedStartMonth="2026-12"
         appliedEndMonth="2027-02"

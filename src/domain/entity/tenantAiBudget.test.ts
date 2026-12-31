@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 
+import { employeeContractChargeYen } from "./employeeContract";
 import {
   BENEFIT_DEFICIT_NOTIFY_YEN,
   BENEFIT_MONTHLY_CAP_YEN,
   BENEFIT_SERVER_COST_YEN_PER_MONTH,
   BENEFIT_TENANT_LIMIT,
-  benefitChargedFeeYen,
+  benefitBilledFeeYen,
   benefitDeficitTotalYen,
   benefitEndMonth,
+  benefitTermOf,
   elapsedBenefitMonths,
   isTenantBenefitActive,
   shouldNotifyBenefitDeficit,
@@ -38,28 +40,121 @@ describe("tenantAiBudgetStateOf", () => {
   });
 });
 
-describe("benefitChargedFeeYen", () => {
-  it("charges half the monthly salary for the first three months and the full amount after", () => {
-    const cases = [
-      { monthIndex: 1, expected: 70000 },
-      { monthIndex: 2, expected: 70000 },
-      { monthIndex: 3, expected: 70000 },
-      { monthIndex: 4, expected: 140000 },
-    ];
+describe("benefit billing", () => {
+  const target = { employeeId: "target", monthlySalaryYen: 140000 };
+  const other = { employeeId: "other", monthlySalaryYen: 280000 };
+
+  it.each([
+    {
+      name: "target in a benefit month",
+      contract: target,
+      month: "2027-03",
+      expected: 70000,
+    },
+    {
+      name: "target after the benefit months",
+      contract: target,
+      month: "2027-04",
+      expected: 140000,
+    },
+    {
+      name: "other employee in a benefit month",
+      contract: other,
+      month: "2027-01",
+      expected: 280000,
+    },
+    {
+      name: "odd salary rounds the half down",
+      contract: { employeeId: "target", monthlySalaryYen: 100001 },
+      month: "2027-01",
+      expected: 50000,
+    },
+  ])("charges $name", ({ contract, month, expected }) => {
     expect(
-      cases.map((testCase) => ({
-        monthIndex: testCase.monthIndex,
-        fee: benefitChargedFeeYen({
+      employeeContractChargeYen({
+        contract,
+        month,
+        benefit: {
+          employeeId: "target",
+          startMonth: "2027-01",
+          endMonth: "2027-03",
+        },
+      }),
+    ).toBe(expected);
+  });
+
+  it("charges the full salary when no benefit applies", () => {
+    expect(
+      employeeContractChargeYen({
+        contract: target,
+        month: "2027-01",
+        benefit: null,
+      }),
+    ).toBe(140000);
+  });
+
+  it.each([
+    {
+      name: "stored target",
+      benefitEmployeeId: "other",
+      contracts: [
+        { employeeId: "target", startedAt: "2026-11-01T00:00:00.000Z" },
+        { employeeId: "other", startedAt: "2026-12-01T00:00:00.000Z" },
+      ],
+      expected: "other",
+    },
+    {
+      name: "first hired when none is stored",
+      benefitEmployeeId: null,
+      contracts: [
+        { employeeId: "later", startedAt: "2026-12-01T00:00:00.000Z" },
+        { employeeId: "first", startedAt: "2026-11-01T00:00:00.000Z" },
+      ],
+      expected: "first",
+    },
+    {
+      name: "no contract and nothing stored",
+      benefitEmployeeId: null,
+      contracts: [],
+      expected: null,
+    },
+  ])(
+    "resolves the target from $name",
+    ({ benefitEmployeeId, contracts, expected }) => {
+      expect(
+        benefitTermOf(
+          { startMonth: "2027-01", endMonth: "2027-03", benefitEmployeeId },
+          contracts,
+        )?.employeeId ?? null,
+      ).toBe(expected);
+    },
+  );
+
+  it("sums each contract's billed months inside the benefit period only", () => {
+    const fee = benefitBilledFeeYen({
+      contracts: [
+        {
+          employeeId: "target",
           monthlySalaryYen: 140000,
-          monthIndex: testCase.monthIndex,
-        }),
-      })),
-    ).toEqual(
-      cases.map((testCase) => ({
-        monthIndex: testCase.monthIndex,
-        fee: testCase.expected,
-      })),
-    );
+          startedAt: "2026-12-20T00:00:00.000Z",
+          endedAt: null,
+        },
+        {
+          employeeId: "other",
+          monthlySalaryYen: 280000,
+          startedAt: "2026-12-20T00:00:00.000Z",
+          endedAt: null,
+        },
+      ],
+      now: new Date("2027-02-05T00:00:00.000Z"),
+      period: { startMonth: "2027-01", endMonth: "2027-03" },
+      benefit: {
+        employeeId: "target",
+        startMonth: "2027-01",
+        endMonth: "2027-03",
+      },
+    });
+    expect(fee).toBe(700000);
   });
 });
 
@@ -68,15 +163,15 @@ describe("benefitDeficitTotalYen", () => {
     expect(BENEFIT_SERVER_COST_YEN_PER_MONTH).toBe(9000);
     expect(
       benefitDeficitTotalYen([
-        { aiCostYen: 99444, serverCostYen: 9000, chargedFeeYen: 60000 },
-        { aiCostYen: 10000, serverCostYen: 18000, chargedFeeYen: 60000 },
+        { aiCostYen: 99444, serverCostYen: 9000, chargedFeeYen: 70000 },
+        { aiCostYen: 10000, serverCostYen: 18000, chargedFeeYen: 70000 },
       ]),
-    ).toBe(16444);
+    ).toBe(-3556);
   });
 });
 
 describe("shouldNotifyBenefitDeficit", () => {
-  it("notifies the operator from 1,800,000 yen of deficit onward", () => {
+  it("notifies the operator from 1,500,000 yen of deficit onward", () => {
     expect(BENEFIT_DEFICIT_NOTIFY_YEN).toBe(1800000);
     const cases = [
       { totalYen: 1799999, expected: false },

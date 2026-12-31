@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { Actor } from "../entity/actor";
-import { raiseBenefitDeficitNoticeIfReached } from "./benefitDeficitNoticeUseCase";
+import type {
+  TaskRunnerBenefitTenantCost,
+  TaskRunnerTenantBudget,
+} from "./adapter-interface/repository/taskRunnerRepository";
+import {
+  benefitDeficitTotalFind,
+  raiseBenefitDeficitNoticeIfReached,
+} from "./benefitDeficitNoticeUseCase";
 import {
   InMemoryTaskRunnerRepository,
   TestTaskRunnerClock,
@@ -128,6 +135,7 @@ describe("tenant benefit use cases", () => {
       benefitProgram: "venueHalfMonthly",
       startMonth: "2027-01",
       endMonth: "2027-03",
+      benefitEmployeeId: null,
     });
     await expect(
       tenantBenefitFind(deps, superAdmin, { tenantId: "tenant-a" }),
@@ -215,6 +223,77 @@ describe("tenant benefit use cases", () => {
   });
 });
 
+describe("tenant benefit target employee", () => {
+  function employeeOf(tenantId: string, id: string, salary: number) {
+    return {
+      id,
+      tenantId,
+      organizationIds: [],
+      monthlySalaryYen: salary,
+    };
+  }
+
+  it.each([
+    {
+      name: "a chosen employee of the company",
+      employees: ["employee-a", "employee-b"],
+      employeeId: "employee-b",
+      expected: "employee-b",
+    },
+    {
+      name: "the only employee when none is chosen",
+      employees: ["employee-a"],
+      employeeId: undefined,
+      expected: "employee-a",
+    },
+    {
+      name: "no target when no employee is hired yet",
+      employees: [],
+      employeeId: undefined,
+      expected: null,
+    },
+  ])(
+    "stores $name as the target",
+    async ({ employees, employeeId, expected }) => {
+      const { deps, repository } = setup();
+      repository.tenants.add("tenant-a");
+      for (const id of employees)
+        repository.employees.set(id, employeeOf("tenant-a", id, 110000));
+      const saved = await tenantBenefitUpdate(deps, superAdmin, {
+        tenantId: "tenant-a",
+        startMonth: "2027-01",
+        employeeId,
+      });
+      expect(saved.benefitEmployeeId).toBe(expected);
+    },
+  );
+
+  it.each([
+    {
+      name: "an employee of another company",
+      employees: ["employee-a", "employee-b"],
+      employeeId: "employee-other",
+    },
+    {
+      name: "no choice while the company has several employees",
+      employees: ["employee-a", "employee-b"],
+      employeeId: undefined,
+    },
+  ])("rejects $name", async ({ employees, employeeId }) => {
+    const { deps, repository } = setup();
+    for (const id of employees)
+      repository.employees.set(id, employeeOf("tenant-a", id, 110000));
+    await expect(
+      tenantBenefitUpdate(deps, superAdmin, {
+        tenantId: "tenant-a",
+        startMonth: "2027-01",
+        employeeId,
+      }),
+    ).rejects.toMatchObject({ kind: "invalid" });
+    expect(repository.budgets.has("tenant-a")).toBe(false);
+  });
+});
+
 describe("benefit deficit notice on AI usage", () => {
   it("raises one operator notice when the nine-company deficit reaches 1.8 million yen with the tenth company's usage", async () => {
     const { deps, repository } = setup();
@@ -287,7 +366,10 @@ describe("benefit deficit notice on AI usage", () => {
       repository.listBenefitTenantCosts = async () => [
         {
           tenantId: "benefit-server",
-          monthlySalaryYen: 0,
+          startMonth: "2027-01",
+          endMonth: "2027-03",
+          benefitEmployeeId: null,
+          contracts: [],
           costYen: aiCostYen,
           elapsedMonths: 2,
         },
@@ -356,7 +438,13 @@ describe("benefit deficit period and delivery", () => {
     );
     expect(costs[0]).toMatchObject({
       tenantId: "benefit-a",
-      monthlySalaryYen: 110000,
+      benefitEmployeeId: null,
+      contracts: [
+        expect.objectContaining({
+          employeeId: "employee-a",
+          monthlySalaryYen: 110000,
+        }),
+      ],
       elapsedMonths: 2,
     });
   });
@@ -373,7 +461,10 @@ describe("benefit deficit period and delivery", () => {
     repository.listBenefitTenantCosts = async () => [
       {
         tenantId: "benefit-1",
-        monthlySalaryYen: 0,
+        startMonth: "2027-01",
+        endMonth: "2027-03",
+        benefitEmployeeId: null,
+        contracts: [],
         costYen: 1800000,
         elapsedMonths: 1,
       },
@@ -406,5 +497,171 @@ describe("benefit deficit period and delivery", () => {
     });
     expect(sent).toHaveLength(1);
     expect(attempts).toBe(2);
+  });
+});
+
+describe("benefit deficit with several contracted employees", () => {
+  function seedTwoEmployeeTenant(
+    repository: InMemoryTaskRunnerRepository,
+    tenantId: string,
+    benefitEmployeeId: string | null,
+  ) {
+    repository.budgets.set(tenantId, {
+      tenantId,
+      monthlyCapYen: 72000,
+      benefitProgram: "venueHalfMonthly",
+      startMonth: "2027-01",
+      endMonth: "2027-03",
+      benefitEmployeeId,
+    } as TaskRunnerTenantBudget);
+    repository.employees.set("employee-half", {
+      id: "employee-half",
+      tenantId,
+      organizationIds: [],
+      monthlySalaryYen: 110000,
+    });
+    repository.employees.set("employee-full", {
+      id: "employee-full",
+      tenantId,
+      organizationIds: [],
+      monthlySalaryYen: 280000,
+    });
+    repository.contractStartedAt.set(
+      "employee-half",
+      "2026-12-20T00:00:00.000Z",
+    );
+    repository.contractStartedAt.set(
+      "employee-full",
+      "2026-12-20T00:00:00.000Z",
+    );
+    repository.planningAiUsages.push({
+      id: "usage-two",
+      tenantId,
+      taskId: "task-two",
+      model: "gpt-6-luna",
+      inputTokens: 1,
+      outputTokens: 1,
+      costYen: 1300000,
+      createdAt: "2027-02-10T00:00:00.000Z",
+    });
+  }
+
+  it("bills the stored target at half and every other contract at full, month by month", async () => {
+    const { deps, repository } = setup();
+    seedTwoEmployeeTenant(repository, "benefit-two", "employee-half");
+    const atMarch = {
+      ...deps,
+      now: () => new Date("2027-03-05T00:00:00.000Z"),
+    };
+    await expect(benefitDeficitTotalFind(atMarch)).resolves.toBe(322000);
+  });
+
+  it("bills the first hired employee at half when no target is stored", async () => {
+    const { deps, repository } = setup();
+    seedTwoEmployeeTenant(repository, "benefit-two", null);
+    repository.contractStartedAt.set(
+      "employee-full",
+      "2026-12-01T00:00:00.000Z",
+    );
+    const atMarch = {
+      ...deps,
+      now: () => new Date("2027-03-05T00:00:00.000Z"),
+    };
+    await expect(benefitDeficitTotalFind(atMarch)).resolves.toBe(577000);
+  });
+});
+
+describe("benefit deficit at the billed monthly amount", () => {
+  type BilledBenefitTenantCost = TaskRunnerBenefitTenantCost & {
+    invoices: { employeeId: string; month: string; amountYen: number }[];
+  };
+
+  const startedAt = "2026-12-20T00:00:00.000Z";
+
+  const cases: {
+    name: string;
+    aiCostYen: number;
+    benefitEmployeeId: string | null;
+    contracts: BilledBenefitTenantCost["contracts"];
+    invoices: BilledBenefitTenantCost["invoices"];
+    expectedDeficitYen: number;
+  }[] = [
+    {
+      name: "a month already invoiced counts at the invoiced amount, not the current salary",
+      aiCostYen: 991000,
+      benefitEmployeeId: "employee-target",
+      contracts: [
+        {
+          employeeId: "employee-a",
+          monthlySalaryYen: 150000,
+          startedAt,
+          endedAt: null,
+        },
+        {
+          employeeId: "employee-target",
+          monthlySalaryYen: 100001,
+          startedAt,
+          endedAt: null,
+        },
+      ],
+      invoices: [
+        { employeeId: "employee-a", month: "2027-01", amountYen: 140000 },
+      ],
+      expectedDeficitYen: 810000,
+    },
+    {
+      name: "the benefit target pays half of the salary in a benefit month even when an invoice is stored",
+      aiCostYen: 991000,
+      benefitEmployeeId: "employee-target",
+      contracts: [
+        {
+          employeeId: "employee-target",
+          monthlySalaryYen: 100001,
+          startedAt,
+          endedAt: null,
+        },
+        {
+          employeeId: "employee-other",
+          monthlySalaryYen: 280000,
+          startedAt,
+          endedAt: null,
+        },
+      ],
+      invoices: [
+        { employeeId: "employee-target", month: "2027-01", amountYen: 140000 },
+      ],
+      expectedDeficitYen: 670000,
+    },
+  ];
+
+  it("subtracts the billed monthly amount from the company's AI and server usage cost", async () => {
+    const actual: { name: string; deficitYen: number }[] = [];
+    for (const testCase of cases) {
+      const { deps, repository } = setup();
+      const row: BilledBenefitTenantCost = {
+        tenantId: "tenant-billed",
+        startMonth: "2027-01",
+        endMonth: "2027-03",
+        benefitEmployeeId: testCase.benefitEmployeeId,
+        contracts: testCase.contracts,
+        costYen: testCase.aiCostYen,
+        elapsedMonths: 1,
+        invoices: testCase.invoices,
+      };
+      repository.listBenefitTenantCosts = async () => [row];
+      actual.push({
+        name: testCase.name,
+        deficitYen: await benefitDeficitTotalFind({
+          ...deps,
+          now: () => new Date("2027-01-15T00:00:00.000Z"),
+        }),
+      });
+    }
+    expect(actual).toEqual(
+      cases.map((testCase) => ({
+        name: testCase.name,
+        deficitYen: testCase.expectedDeficitYen,
+      })),
+    );
   });
 });

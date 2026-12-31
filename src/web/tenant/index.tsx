@@ -92,20 +92,33 @@ function TenantBenefitControlContainer({
       startMonth: string;
       endMonth: string;
       monthlyCapYen: number;
+      benefitEmployeeId: string | null;
     } | null;
+    employees: { id: string; name: string }[];
   }>(`/api/operator/tenants/${tenantId}/benefit`);
+  const employees = benefit.data?.employees ?? [];
   const [startMonth, setStartMonth] = useState(
     benefit.data?.benefit?.startMonth ?? "",
   );
+  const [employeeId, setEmployeeId] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   useEffect(() => {
     if (benefit.data?.benefit) setStartMonth(benefit.data.benefit.startMonth);
+    if (benefit.data)
+      setEmployeeId(
+        benefit.data.benefit?.benefitEmployeeId ??
+          benefit.data.employees?.[0]?.id ??
+          "",
+      );
   }, [benefit.data]);
   return (
     <TenantBenefitControl
       tenantName={tenantName}
       startMonth={startMonth}
       onStartMonthChange={setStartMonth}
+      employees={employees}
+      employeeId={employeeId}
+      onEmployeeIdChange={setEmployeeId}
       onApply={() => {
         setMessage(null);
         void apiRequest<{
@@ -116,6 +129,7 @@ function TenantBenefitControlContainer({
           } | null;
         }>("PUT", `/api/operator/tenants/${tenantId}/benefit`, {
           startMonth,
+          employeeId: employeeId || null,
         })
           .then(() => benefit.reload())
           .catch((error: unknown) => {

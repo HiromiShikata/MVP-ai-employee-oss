@@ -35,7 +35,17 @@ function memoryDependencies() {
     listBenefitTenantCosts: async () => [
       {
         tenantId: "tenant",
-        monthlySalaryYen: 110000,
+        startMonth: "2026-12",
+        endMonth: "2027-02",
+        benefitEmployeeId: null,
+        contracts: [
+          {
+            employeeId: "employee",
+            monthlySalaryYen: 110000,
+            startedAt: "2026-12-01T00:00:00.000Z",
+            endedAt: null,
+          },
+        ],
         costYen: 1846000,
         elapsedMonths: 1,
       },
@@ -82,7 +92,7 @@ function memoryDependencies() {
           taskTypeName: "請求書確認",
           taskTitle: "請求書を確認",
           consulted: true,
-          costYen: 90000,
+          costYen: 80000,
         },
         {
           employeeId: "employee",
@@ -133,17 +143,17 @@ describe("operator cost use cases", () => {
       ],
       employees: [
         {
-          costYen: 100000,
+          costYen: 90000,
           monthlySalaryYen: 110000,
-          ratio: 0.9090909090909091,
+          ratio: 90000 / 110000,
           overThreshold: true,
           causeTasks: [
-            { taskId: "task-1", title: "請求書を確認", costYen: 90000 },
+            { taskId: "task-1", title: "請求書を確認", costYen: 80000 },
             { taskId: "task-2", title: null, costYen: 10000 },
           ],
         },
       ],
-      tenants: [{ tenantId: "tenant", costYen: 100000, monthlyCapYen: 72000 }],
+      tenants: [{ tenantId: "tenant", costYen: 90000, monthlyCapYen: 72000 }],
     });
     expect(report.benefitDeficitTotalYen).toBe(runnerDeficit);
     expect(runnerDeficit).toBe(1846000 + 9000 - 55000);

@@ -1,4 +1,7 @@
-import type { TaskRunnerTenantBudget } from "./taskRunnerRepository";
+import type {
+  TaskRunnerContractedEmployee,
+  TaskRunnerTenantBudget,
+} from "./taskRunnerRepository";
 
 export interface TenantBenefitRepository {
   tenantExists(tenantId: string): Promise<boolean>;
@@ -7,4 +10,7 @@ export interface TenantBenefitRepository {
     budget: TaskRunnerTenantBudget,
     tenantLimit: number,
   ): Promise<boolean>;
+  listContractedEmployees(
+    tenantId: string,
+  ): Promise<TaskRunnerContractedEmployee[]>;
 }

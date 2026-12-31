@@ -1,3 +1,5 @@
+import type { EmployeeContractInvoice } from "./employeeContractInvoice";
+
 export type EmployeeContract = {
   id: string;
   tenantId: string;
@@ -64,8 +66,58 @@ export function employeeContractAcceptsWork(
   return state === "active" || state === "ending";
 }
 
+export type BenefitTerm = {
+  employeeId: string;
+  startMonth: string;
+  endMonth: string;
+};
+
+export function employeeContractBenefitMonth(input: {
+  contract: Pick<EmployeeContract, "employeeId">;
+  month: string;
+  benefit: BenefitTerm | null;
+}): boolean {
+  const benefit = input.benefit;
+  return (
+    benefit !== null &&
+    benefit.employeeId === input.contract.employeeId &&
+    input.month >= benefit.startMonth &&
+    input.month <= benefit.endMonth
+  );
+}
+
+export function employeeContractChargeYen(input: {
+  contract: Pick<EmployeeContract, "employeeId" | "monthlySalaryYen">;
+  month: string;
+  benefit: BenefitTerm | null;
+}): number {
+  return employeeContractBenefitMonth(input)
+    ? Math.floor(input.contract.monthlySalaryYen / 2)
+    : input.contract.monthlySalaryYen;
+}
+
+export function employeeContractBilledYen(input: {
+  contract: Pick<EmployeeContract, "employeeId" | "monthlySalaryYen">;
+  month: string;
+  benefit: BenefitTerm | null;
+  invoices: readonly Pick<
+    EmployeeContractInvoice,
+    "employeeId" | "month" | "amountYen"
+  >[];
+}): number {
+  if (employeeContractBenefitMonth(input)) {
+    return employeeContractChargeYen(input);
+  }
+  const stored = input.invoices.find(
+    (invoice) =>
+      invoice.employeeId === input.contract.employeeId &&
+      invoice.month === input.month,
+  );
+  return stored?.amountYen ?? input.contract.monthlySalaryYen;
+}
+
 export function employeeContractInvoiceMonths(
-  contract: EmployeeContract,
+  contract: Pick<EmployeeContract, "startedAt" | "endedAt">,
   now: Date,
 ): string[] {
   const first = japanMonthIndex(new Date(contract.startedAt));

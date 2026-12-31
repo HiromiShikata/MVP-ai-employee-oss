@@ -165,6 +165,18 @@ describe("foundation behavior contract", { timeout: 60000 }, () => {
     ).toBe(400);
     expect(
       (
+        await harness.request("/api/operator/tenants/tenant-a/benefit", {
+          method: "PUT",
+          headers: { "content-type": "application/json", cookie: superCookie },
+          body: JSON.stringify({
+            startMonth: "2027-01",
+            employeeId: "employee-not-contracted",
+          }),
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
         await harness.request("/api/operator/tenants/missing/benefit", {
           method: "PUT",
           headers: { "content-type": "application/json", cookie: superCookie },

@@ -401,7 +401,7 @@ describe("operator screens", () => {
     expect(await screen.findByRole("heading", { name: "会社" })).toBeTruthy();
   });
 
-  it("lets the operator select a benefit start month and apply it per tenant", async () => {
+  it("lets the operator select a benefit start month and the target employee, then applies it per tenant", async () => {
     resources.set("/api/admin/tenants", {
       items: [
         {
@@ -415,17 +415,24 @@ describe("operator screens", () => {
     });
     resources.set("/api/operator/tenants/tenant/benefit", {
       benefit: null,
+      employees: [
+        { id: "employee-1", name: "オープン系エンジニア 1" },
+        { id: "employee-2", name: "カスタマーサポート 1" },
+      ],
     });
     render(<TenantListPage />);
     expect(await screen.findByText("星川工房株式会社")).toBeTruthy();
     const startMonth = screen.getByLabelText("星川工房株式会社の特典開始月");
     fireEvent.change(startMonth, { target: { value: "2027-01" } });
+    const target = screen.getByLabelText("星川工房株式会社の特典の対象 AI社員");
+    expect((target as HTMLSelectElement).value).toBe("employee-1");
+    fireEvent.change(target, { target: { value: "employee-2" } });
     fireEvent.click(screen.getByRole("button", { name: "特典を付ける" }));
     await vi.waitFor(() =>
       expect(apiRequest).toHaveBeenCalledWith(
         "PUT",
         "/api/operator/tenants/tenant/benefit",
-        { startMonth: "2027-01" },
+        { startMonth: "2027-01", employeeId: "employee-2" },
       ),
     );
   });
