@@ -1,0 +1,91 @@
+{
+  "readAt": "2026-12-30T22:24:36Z",
+  "usdToYen": 162.47,
+  "unit": "1,000,000 tokens per price. A request whose input (cached input included) is at most shortContextLimitTokens is charged at short, otherwise at long.",
+  "sources": {
+    "openai": "https://developers.openai.com/api/docs/pricing (Standard tier, Prompt caching table: Input, Output, Cached input)",
+    "anthropic": "https://platform.claude.com/docs/en/about-claude/pricing (Claude Sonnet 5.6 base input, output, cache hit)"
+  },
+  "usdPerMillionTokens": {
+    "gpt-6-luna": {
+      "shortContextLimitTokens": 272000,
+      "short": {
+        "input": 0.1,
+        "cachedInput": 0.01,
+        "output": 0.5
+      },
+      "long": {
+        "input": 0.2,
+        "cachedInput": 0.02,
+        "output": 0.75
+      }
+    },
+    "gpt-6.1-terra": {
+      "shortContextLimitTokens": 272000,
+      "short": {
+        "input": 1.0,
+        "cachedInput": 0.05,
+        "output": 5.0
+      },
+      "long": {
+        "input": 2.0,
+        "cachedInput": 0.1,
+        "output": 7.5
+      }
+    },
+    "claude-sonnet-5.6": {
+      "shortContextLimitTokens": 1000000000,
+      "short": {
+        "input": 2.0,
+        "cachedInput": 0.1,
+        "output": 10.0
+      },
+      "long": {
+        "input": 2.0,
+        "cachedInput": 0.1,
+        "output": 10.0
+      }
+    }
+  },
+  "models": {
+    "gpt-6-luna": {
+      "shortContextLimitTokens": 272000,
+      "short": {
+        "input": 16.247,
+        "cachedInput": 1.6247,
+        "output": 81.235
+      },
+      "long": {
+        "input": 32.494,
+        "cachedInput": 3.2494,
+        "output": 121.8525
+      }
+    },
+    "gpt-6.1-terra": {
+      "shortContextLimitTokens": 272000,
+      "short": {
+        "input": 162.47,
+        "cachedInput": 8.1235,
+        "output": 812.35
+      },
+      "long": {
+        "input": 324.94,
+        "cachedInput": 16.247,
+        "output": 1218.525
+      }
+    },
+    "claude-sonnet-5.6": {
+      "shortContextLimitTokens": 1000000000,
+      "short": {
+        "input": 324.94,
+        "cachedInput": 16.247,
+        "output": 1624.7
+      },
+      "long": {
+        "input": 324.94,
+        "cachedInput": 16.247,
+        "output": 1624.7
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+CREATE TABLE tasks_next (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), employee_id TEXT NOT NULL, organization_id TEXT NOT NULL, task_type_id TEXT REFERENCES task_types(id), title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', status TEXT NOT NULL CHECK(status IN ('waiting','working','held','delivered','completed','canceled')), held_reason TEXT CHECK(held_reason IN ('operator_consultation','customer_consultation','account_expired','contract_stopped')), position INTEGER NOT NULL, created_at TEXT NOT NULL, source_chat_message_id TEXT UNIQUE, UNIQUE(tenant_id,id), FOREIGN KEY(tenant_id,employee_id) REFERENCES employees(tenant_id,id), FOREIGN KEY(tenant_id,organization_id) REFERENCES organizations(tenant_id,id), CHECK(held_reason IS NULL OR status = 'held'));
+INSERT INTO tasks_next (id, tenant_id, employee_id, organization_id, task_type_id, title, body, status, held_reason, position, created_at, source_chat_message_id) SELECT id, tenant_id, employee_id, organization_id, task_type_id, title, '', status, NULL, position, created_at, source_chat_message_id FROM tasks;
+DROP INDEX tasks_one_working_employee;
+DROP TABLE tasks;
+ALTER TABLE tasks_next RENAME TO tasks;
+CREATE UNIQUE INDEX tasks_one_working_employee ON tasks(employee_id) WHERE status='working';
+ALTER TABLE customer_consultations ADD COLUMN answer_kind TEXT CHECK(answer_kind IN ('option','text'));
+ALTER TABLE customer_consultations ADD COLUMN answer_option_id TEXT;
+ALTER TABLE customer_consultations ADD COLUMN answer_text TEXT;
+ALTER TABLE customer_consultations ADD COLUMN answered_at TEXT;
+ALTER TABLE customer_consultations DROP COLUMN answer;

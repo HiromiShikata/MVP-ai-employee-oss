@@ -1,0 +1,1 @@
+CREATE TABLE operator_notices (id TEXT PRIMARY KEY, kind TEXT NOT NULL UNIQUE, body TEXT NOT NULL, created_at TEXT NOT NULL);

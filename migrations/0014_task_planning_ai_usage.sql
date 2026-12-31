@@ -1,0 +1,1 @@
+CREATE TABLE task_planning_ai_usages (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), task_id TEXT NOT NULL, model TEXT NOT NULL, input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, cost_yen INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);

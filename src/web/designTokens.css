@@ -1,0 +1,132 @@
+:root {
+  --design-background: #f4f6f8;
+  --design-surface: #ffffff;
+  --design-text: #1b2a41;
+  --design-muted: #526174;
+  --design-border: #dce3eb;
+  --design-control-border: #b9c7d6;
+  --design-outline-border: #9aafc7;
+  --design-primary: #2f5e9e;
+  --design-primary-foreground: #ffffff;
+  --design-working: #28744a;
+  --design-consulting: #946012;
+  --design-danger: #a63a32;
+  --color-background: var(--design-background);
+  --color-foreground: var(--design-text);
+  --color-surface: var(--design-surface);
+  --color-muted: var(--design-surface);
+  --color-muted-foreground: var(--design-muted);
+  --color-text: var(--design-text);
+  --color-border: var(--design-border);
+  --color-input: var(--design-border);
+  --color-primary: var(--design-primary);
+  --color-primary-foreground: var(--design-primary-foreground);
+  --color-secondary: var(--design-muted);
+  --color-secondary-foreground: var(--design-surface);
+  --color-accent: var(--design-surface);
+  --color-accent-foreground: var(--design-text);
+  --color-ring: var(--design-primary);
+  --color-working: var(--design-working);
+  --color-consulting: var(--design-consulting);
+  --color-danger: var(--design-danger);
+  --color-state-success: var(--design-working);
+  --color-state-success-tint: #e8f4ec;
+  --color-state-caution: var(--design-consulting);
+  --color-state-caution-tint: #fff3dd;
+  --color-state-warning: var(--design-danger);
+  --color-state-warning-tint: #fbeceb;
+  --color-state-info: var(--design-primary);
+  --color-state-info-tint: #eaf1f9;
+  --color-state-neutral: var(--design-muted);
+  --color-state-neutral-tint: #edf0f3;
+  --color-figure-background: #f1f5f8;
+  --background: var(--design-background);
+  --foreground: var(--design-text);
+  --primary: var(--design-primary);
+  --primary-foreground: var(--design-primary-foreground);
+  --secondary: var(--design-muted);
+  --secondary-foreground: var(--design-surface);
+  --accent: var(--design-surface);
+  --accent-foreground: var(--design-text);
+  --muted: var(--design-surface);
+  --muted-foreground: var(--design-muted);
+  --border: var(--design-border);
+  --input: var(--design-border);
+  --ring: var(--design-primary);
+  --scrim: color-mix(in srgb, var(--design-text) 40%, transparent);
+  --state-success: var(--design-working);
+  --state-success-tint: #e8f4ec;
+  --state-caution: var(--design-consulting);
+  --state-caution-tint: #fff3dd;
+  --state-warning: var(--design-danger);
+  --state-warning-tint: #fbeceb;
+  --state-info: var(--design-primary);
+  --state-info-tint: #eaf1f9;
+  --cost-recruiting: color-mix(
+    in srgb,
+    var(--design-primary) 16%,
+    var(--design-surface)
+  );
+  --cost-seat: color-mix(
+    in srgb,
+    var(--design-primary) 28%,
+    var(--design-surface)
+  );
+  --cost-welfare: color-mix(
+    in srgb,
+    var(--design-primary) 40%,
+    var(--design-surface)
+  );
+  --cost-insurance: color-mix(
+    in srgb,
+    var(--design-primary) 54%,
+    var(--design-surface)
+  );
+  --cost-bonus: color-mix(
+    in srgb,
+    var(--design-primary) 74%,
+    var(--design-surface)
+  );
+  --state-neutral-tint: #edf0f3;
+  --figure-background: #f1f5f8;
+  --font-family: "Noto Sans JP", sans-serif;
+  --font-size-body: 16px;
+  --font-size-small: 14px;
+  --font-size-heading: 20px;
+  --font-size-display: 28px;
+  --radius: 8px;
+  --space-unit: 4px;
+  --target-size: 44px;
+  --mobile-margin: 16px;
+}
+
+@theme inline {
+  --color-control-border: var(--design-control-border);
+  --color-outline-border: var(--design-outline-border);
+  --color-background: var(--design-background);
+  --color-foreground: var(--design-text);
+  --color-surface: var(--design-surface);
+  --color-primary: var(--design-primary);
+  --color-primary-foreground: var(--design-primary-foreground);
+  --color-secondary: var(--design-muted);
+  --color-secondary-foreground: var(--design-surface);
+  --color-accent: var(--design-surface);
+  --color-accent-foreground: var(--design-text);
+  --color-muted: var(--design-surface);
+  --color-muted-foreground: var(--design-muted);
+  --color-border: var(--design-border);
+  --color-input: var(--design-border);
+  --color-ring: var(--design-primary);
+  --color-scrim: var(--scrim);
+  --color-state-success: var(--design-working);
+  --color-state-success-tint: #e8f4ec;
+  --color-state-caution: var(--design-consulting);
+  --color-state-caution-tint: #fff3dd;
+  --color-state-warning: var(--design-danger);
+  --color-state-warning-tint: #fbeceb;
+  --color-state-info: var(--design-primary);
+  --color-state-info-tint: #eaf1f9;
+  --color-state-neutral: var(--design-muted);
+  --color-state-neutral-tint: #edf0f3;
+  --color-figure-background: #f1f5f8;
+}

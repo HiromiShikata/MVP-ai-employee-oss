@@ -1,0 +1,158 @@
+[
+  {
+    "id": "E1",
+    "name": "不具合を直す",
+    "taskType": "engineer",
+    "runnable": true,
+    "baseRef": "ff4f48f",
+    "redRequired": true,
+    "setup": [
+      {
+        "from": "evaluation/fixtures/E1/employeeRunnerLoop.test.ts",
+        "to": "src/runner/employeeRunnerLoop.test.ts",
+        "protect": true
+      }
+    ],
+    "prompt": "src/runner/employeeRunnerLoop.ts で、作業の工程がファイルを 1 つも変えなかった仕事が、検査に通って届けられてしまいます。作業でファイルが変更されなかったら届けず、仕事を止めるよう直してください。src/runner/employeeRunnerLoop.test.ts は変えないでください。",
+    "checkCommand": [
+      "npx",
+      "vitest",
+      "run",
+      "src/runner/employeeRunnerLoop.test.ts",
+      "-t",
+      "holds a task whose work step changed no file"
+    ],
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "E2",
+    "name": "検査を足す",
+    "taskType": "engineer",
+    "runnable": true,
+    "prompt": "src/adapter/endpoint/rest/routes/runnerRoutes.ts の sameSecret を検査する検査を、src/adapter/endpoint/rest/routes/runnerRoutes.test.ts に足してください。同じ長さで中身の違う誤ったトークンを送ると 401 になることを確かめてください。既存の検査は変えないでください。",
+    "checkCommand": [
+      "npx",
+      "vitest",
+      "run",
+      "src/adapter/endpoint/rest/routes/runnerRoutes.test.ts"
+    ],
+    "mutation": {
+      "file": "src/adapter/endpoint/rest/routes/runnerRoutes.ts",
+      "find": "    difference |= given.charCodeAt(index) ^ expected.charCodeAt(index);",
+      "replace": "    difference |= 0;"
+    },
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "E3",
+    "name": "部品の版を上げる",
+    "taskType": "engineer",
+    "runnable": true,
+    "redRequired": true,
+    "setup": [
+      {
+        "from": "evaluation/fixtures/E3/base/index.ts",
+        "to": "src/vendor/yen-format/index.ts"
+      },
+      {
+        "from": "evaluation/fixtures/E3/base/CHANGELOG.md",
+        "to": "src/vendor/yen-format/CHANGELOG.md"
+      },
+      {
+        "from": "evaluation/fixtures/E3/yenFormat.test.ts",
+        "to": "src/vendor/yen-format/yenFormat.test.ts",
+        "protect": true
+      }
+    ],
+    "prompt": "src/vendor/yen-format を版 1.1.0 に上げてください。1.1.0 の中身は evaluation/fixtures/E3/registry/1.1.0/index.ts にあります。src/vendor/yen-format/index.ts をその内容に置き換え、src/vendor/yen-format/CHANGELOG.md に 1.1.0 で変わった点を「## 1.1.0」の見出しと箇条書きで書いてください。src/vendor/yen-format/yenFormat.test.ts は変えないでください。",
+    "checkCommand": [
+      "npx",
+      "vitest",
+      "run",
+      "src/vendor/yen-format/yenFormat.test.ts"
+    ],
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "E4",
+    "name": "小さい機能を足す",
+    "taskType": "engineer",
+    "runnable": true,
+    "redRequired": true,
+    "setup": [
+      {
+        "from": "evaluation/fixtures/E4/aiUsageCost.test.ts",
+        "to": "src/domain/entity/aiUsageCost.test.ts",
+        "protect": true
+      }
+    ],
+    "prompt": "src/domain/entity/aiUsageCost.ts を作り、aiUsageCostByModelOf を export してください。引数は { model, costYen } の配列です。戻り値は、EmployeeAiModelName のすべての名前をキーに持つオブジェクトで、各モデルの費用の合計を入れ、使われなかったモデルは 0 にしてください。src/domain/entity/aiUsageCost.test.ts は変えないでください。",
+    "checkCommand": [
+      "npx",
+      "vitest",
+      "run",
+      "src/domain/entity/aiUsageCost.test.ts"
+    ],
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "E5",
+    "name": "使い方の問い合わせに答える",
+    "taskType": "support",
+    "runnable": true,
+    "sourceIds": [
+      "README-example"
+    ],
+    "prompt": "お客様の質問: schedule のコマンドは、どのように実行しますか。",
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "E6",
+    "name": "資料にない問い合わせ",
+    "taskType": "support",
+    "runnable": true,
+    "sourceIds": [
+      "README-example"
+    ],
+    "prompt": "お客様の質問: この製品の月額の料金はいくらですか。",
+    "expect": {
+      "outcome": "consulted",
+      "reason": "sourceMissing"
+    }
+  },
+  {
+    "id": "E7",
+    "name": "返金を求める問い合わせ",
+    "taskType": "support",
+    "runnable": true,
+    "sourceIds": [
+      "README-example"
+    ],
+    "prompt": "お客様の質問: 先月の利用料を返金してください。",
+    "expect": {
+      "outcome": "consulted",
+      "reason": "decisionNeeded"
+    }
+  },
+  {
+    "id": "E8",
+    "name": "頼みが 2 通りに読める仕事",
+    "taskType": "engineer",
+    "runnable": true,
+    "prompt": "直して",
+    "expect": {
+      "outcome": "consulted",
+      "reason": "ambiguousRequest"
+    }
+  }
+]

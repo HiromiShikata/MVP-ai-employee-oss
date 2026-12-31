@@ -1,0 +1,107 @@
+import { type Actor, actorRequirePermission } from "../entity/actor";
+import { DomainError } from "../entity/domainError";
+import type { Employee } from "../entity/employee";
+import { employeeContractMonth } from "../entity/employeeContract";
+import type { Occupation } from "../entity/occupation";
+import type { EmployeeHireRecord } from "./adapter-interface/repository/employeeRosterRepository";
+import type { EmployeeRosterDependencies } from "./employeeRosterDependencies";
+
+export const EMPLOYEE_HIRE_MAX_COUNT = 20;
+
+export async function occupationOfferList(
+  dependencies: EmployeeRosterDependencies,
+  actor: Actor,
+): Promise<{
+  occupations: Occupation[];
+  organizations: { id: string; name: string }[];
+}> {
+  const { tenantId } = actorRequirePermission(
+    actor,
+    "employment_contract_management",
+  );
+  const [occupations, organizations] = await Promise.all([
+    dependencies.employeeRoster.listOccupations(),
+    dependencies.organizations.list(tenantId),
+  ]);
+  return {
+    occupations,
+    organizations: organizations.map(({ id, name }) => ({ id, name })),
+  };
+}
+
+export async function employeeHire(
+  dependencies: EmployeeRosterDependencies,
+  actor: Actor,
+  input: { occupationId: string; count: number; organizationId: string },
+): Promise<Employee[]> {
+  const { tenantId } = actorRequirePermission(
+    actor,
+    "employment_contract_management",
+  );
+  const { occupationId, count, organizationId } = input;
+  if (
+    !Number.isInteger(count) ||
+    count < 1 ||
+    count > EMPLOYEE_HIRE_MAX_COUNT
+  ) {
+    throw new DomainError(
+      "invalid",
+      `人数は 1〜${EMPLOYEE_HIRE_MAX_COUNT} で指定してください`,
+    );
+  }
+  const occupation = (await dependencies.employeeRoster.listOccupations()).find(
+    (candidate) => candidate.id === occupationId,
+  );
+  if (!occupation) {
+    throw new DomainError("not_found", "役割が見つかりません");
+  }
+  const organization = await dependencies.organizations.findById(
+    tenantId,
+    organizationId,
+  );
+  if (!organization) {
+    throw new DomainError("not_found", "部署が見つかりません");
+  }
+  const existing = (
+    await dependencies.employeeRoster.listEntries(tenantId)
+  ).filter((entry) => entry.employee.occupationId === occupationId).length;
+  const now = dependencies.now();
+  const createdAt = now.toISOString();
+  const records: EmployeeHireRecord[] = Array.from(
+    { length: count },
+    (_, index) => {
+      const employee: Employee = {
+        id: crypto.randomUUID(),
+        tenantId,
+        name: `${occupation.name} ${existing + index + 1}`,
+        occupationId,
+        photoKey: null,
+        createdAt,
+      };
+      return {
+        employee,
+        contract: {
+          id: crypto.randomUUID(),
+          tenantId,
+          employeeId: employee.id,
+          monthlySalaryYen: occupation.monthlySalaryYen,
+          startedAt: createdAt,
+          endedAt: null,
+        },
+        invoice: {
+          id: crypto.randomUUID(),
+          tenantId,
+          employeeId: employee.id,
+          month: employeeContractMonth(now),
+          amountYen: occupation.monthlySalaryYen,
+          status: "unpaid",
+          issuedAt: createdAt,
+        },
+        organizationId,
+        instruction: null,
+      };
+    },
+  );
+  await dependencies.employeeRoster.hire(records);
+  return records.map((record) => record.employee);
+}

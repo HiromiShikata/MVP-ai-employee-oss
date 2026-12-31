@@ -1,0 +1,1 @@
+ALTER TABLE task_types ADD COLUMN standard_minutes INTEGER NOT NULL DEFAULT 30;
