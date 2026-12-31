@@ -7,6 +7,7 @@ import {
   claimNextTask,
   deliverTaskResult,
   finishTaskStepRun,
+  planTaskRevisionSteps,
   planTaskSteps,
   raiseOperatorConsultation,
   recordTaskResult,
@@ -38,8 +39,22 @@ export class InProcessRunnerGateway implements RunnerGateway {
     return planTaskSteps(this.deps, input);
   }
 
+  public planTaskRevisionSteps(
+    input: Parameters<RunnerGateway["planTaskRevisionSteps"]>[0],
+  ) {
+    return planTaskRevisionSteps(this.deps, input);
+  }
+
   public listSteps(tenantId: string, taskId: string) {
     return this.deps.repository.listSteps(tenantId, taskId);
+  }
+
+  public listResults(tenantId: string, taskId: string) {
+    return this.deps.repository.listResults(tenantId, taskId);
+  }
+
+  public listRevisionRequests(tenantId: string, taskId: string) {
+    return this.deps.repository.listRevisionRequests(tenantId, taskId);
   }
 
   public startTaskStepRun(
@@ -74,6 +89,10 @@ export class InProcessRunnerGateway implements RunnerGateway {
     input: Parameters<RunnerGateway["recordTaskResultReview"]>[0],
   ) {
     return recordTaskResultReview(this.deps, input);
+  }
+
+  public async listTaskResultReviews(tenantId: string, taskResultId: string) {
+    return this.deps.repository.listResultReviews(tenantId, taskResultId);
   }
 
   public deliverTaskResult(

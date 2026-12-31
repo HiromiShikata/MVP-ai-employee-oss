@@ -24,10 +24,14 @@ export function TaskProgressView({
   progress,
   asOf,
   onAsOfChange,
+  version,
+  onVersionChange,
 }: {
   progress: TaskProgress | null;
   asOf: string;
   onAsOfChange: (value: string) => void;
+  version: number | null;
+  onVersionChange: (value: number | null) => void;
 }) {
   const asOfInputId = useId();
   return (
@@ -41,6 +45,22 @@ export function TaskProgressView({
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {progress && (progress.resultVersions ?? []).length > 0 ? (
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            版
+            <select
+              className="h-11 rounded-lg border border-border bg-surface px-3 text-base"
+              value={version ?? progress.resultVersions?.at(-1)?.version}
+              onChange={(event) => onVersionChange(Number(event.target.value))}
+            >
+              {(progress.resultVersions ?? []).map((item) => (
+                <option key={item.id} value={item.version}>
+                  {item.version}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <div className="flex min-w-0 items-center gap-2">
           <label
             htmlFor={asOfInputId}
@@ -72,34 +92,70 @@ export function TaskProgressView({
         ) : null}
       </div>
       {progress && progress.steps.length > 0 ? (
-        <ol className="grid">
-          {progress.steps.map((step) => (
-            <li
-              key={step.id}
-              className={`grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 border-l-4 py-2 pl-3 ${
-                step.state === "current"
-                  ? "border-working bg-state-success-tint"
-                  : step.state === "done"
-                    ? "border-state-neutral"
-                    : "border-border"
-              }`}
-            >
-              <span className="justify-self-start">
-                <StatusChip {...STEP_STATE[step.state]} />
-              </span>
-              <span
-                data-state={step.state}
-                className={`wrap-anywhere ${
-                  step.state === "waiting" ? "text-muted-foreground" : ""
-                } ${step.state === "current" ? "font-bold" : ""}`}
-              >
-                {step.instruction}
-              </span>
-            </li>
-          ))}
-        </ol>
+        <div className="grid gap-3">
+          {[...new Set(progress.steps.map((step) => step.round ?? 0))].map(
+            (round) => (
+              <section key={round} className="grid gap-1">
+                <h3 className="text-sm font-bold">
+                  {round === 0 ? "初回" : `直し ${round}`}
+                </h3>
+                <ol className="grid">
+                  {progress.steps
+                    .filter((step) => (step.round ?? 0) === round)
+                    .map((step) => (
+                      <li
+                        key={step.id}
+                        className={`grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 border-l-4 py-2 pl-3 ${
+                          step.state === "current"
+                            ? "border-working bg-state-success-tint"
+                            : step.state === "done"
+                              ? "border-state-neutral"
+                              : "border-border"
+                        }`}
+                      >
+                        <span className="justify-self-start">
+                          <StatusChip {...STEP_STATE[step.state]} />
+                        </span>
+                        <span
+                          data-state={step.state}
+                          className={`wrap-anywhere ${
+                            step.state === "waiting"
+                              ? "text-muted-foreground"
+                              : ""
+                          } ${step.state === "current" ? "font-bold" : ""}`}
+                        >
+                          {step.instruction}
+                        </span>
+                      </li>
+                    ))}
+                </ol>
+              </section>
+            ),
+          )}
+        </div>
       ) : progress ? (
         <p className="text-sm text-muted-foreground">工程はまだありません</p>
+      ) : null}
+      {progress && (progress.resolvedRevisionRequests ?? []).length > 0 ? (
+        <section className="grid gap-2">
+          <h3 className="font-bold">直し</h3>
+          <ul className="grid gap-2">
+            {(progress.resolvedRevisionRequests ?? []).map((request) => (
+              <li
+                key={request.id}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border p-3"
+              >
+                <span className="text-sm font-bold">
+                  版{request.requestedVersion} → 版{progress.result?.version}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  {request.requesterName}
+                </span>
+                <span className="wrap-anywhere">{request.body}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
     </Card>
   );

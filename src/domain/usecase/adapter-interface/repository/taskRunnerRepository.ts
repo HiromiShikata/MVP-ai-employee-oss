@@ -14,6 +14,7 @@ import type { TaskPlanningAiUsage } from "../../../entity/taskPlanningAiUsage";
 import type { TaskResult } from "../../../entity/taskResult";
 import type { TaskResultReview } from "../../../entity/taskResultReview";
 import type { TaskResultReviewFinding } from "../../../entity/taskResultReviewFinding";
+import type { TaskResultRevisionRequest } from "../../../entity/taskResultRevisionRequest";
 import type { TaskResultSource } from "../../../entity/taskResultSource";
 import type { TaskStep } from "../../../entity/taskStep";
 import type { TaskStepRun } from "../../../entity/taskStepRun";
@@ -81,6 +82,10 @@ export interface TaskRunnerRepository {
   ): Promise<TaskRunnerEmployee | null>;
   findWorkingTask(tenantId: string, employeeId: string): Promise<Task | null>;
   listWaitingTasks(tenantId: string, employeeId: string): Promise<Task[]>;
+  findDeliveredRevisionTask(
+    tenantId: string,
+    employeeId: string,
+  ): Promise<Task | null>;
   findTask(tenantId: string, taskId: string): Promise<Task | null>;
   saveTask(task: Task): Promise<void>;
   claimWaitingTask(task: Task): Promise<boolean>;
@@ -100,6 +105,24 @@ export interface TaskRunnerRepository {
     toIso: string,
   ): Promise<TaskRunnerAiUsageCost[]>;
   listResults(tenantId: string, taskId: string): Promise<TaskResult[]>;
+  listRevisionRequests(
+    tenantId: string,
+    taskId: string,
+  ): Promise<TaskResultRevisionRequest[]>;
+  startTaskRevisionRound(input: {
+    tenantId: string;
+    taskId: string;
+    steps: TaskStep[];
+    revisionRequestIds: string[];
+    estimatedMinutes: number;
+    estimatedFinishAt: string;
+  }): Promise<void>;
+  deliverTaskResultAtomic(input: {
+    tenantId: string;
+    taskId: string;
+    taskResultId: string;
+    revisionRequestIds: string[];
+  }): Promise<void>;
   findResult(tenantId: string, resultId: string): Promise<TaskResult | null>;
   saveResult(result: TaskResult): Promise<void>;
   insertResultSources(sources: TaskResultSource[]): Promise<void>;

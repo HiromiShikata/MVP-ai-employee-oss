@@ -32,6 +32,17 @@ export type RunnerReviewInput = {
   findings: { body: string; line: number | null }[];
 };
 
+export type RunnerRevisionRequest = {
+  id: string;
+  taskResultId: string;
+  startLine: number | null;
+  endLine: number | null;
+  body: string;
+  resolvedTaskResultId: string | null;
+  round?: number | null;
+  createdAt: string;
+};
+
 export interface RunnerGateway {
   findEmployeeSelectedAiModel(
     tenantId: string,
@@ -48,7 +59,19 @@ export interface RunnerGateway {
     estimatedMinutes: number;
     steps: { kind: TaskStepKind; instruction: string }[];
   }): Promise<TaskStep[]>;
+  planTaskRevisionSteps(input: {
+    tenantId: string;
+    taskId: string;
+    estimatedMinutes: number;
+    steps: { kind: TaskStepKind; instruction: string }[];
+    revisionRequestIds: string[];
+  }): Promise<TaskStep[]>;
   listSteps(tenantId: string, taskId: string): Promise<TaskStep[]>;
+  listResults(tenantId: string, taskId: string): Promise<TaskResult[]>;
+  listRevisionRequests(
+    tenantId: string,
+    taskId: string,
+  ): Promise<RunnerRevisionRequest[]>;
   startTaskStepRun(input: {
     tenantId: string;
     taskStepId: string;
@@ -76,10 +99,17 @@ export interface RunnerGateway {
   recordTaskResultReview(
     input: { tenantId: string; taskResultId: string } & RunnerReviewInput,
   ): Promise<TaskResultReview>;
+  listTaskResultReviews(
+    tenantId: string,
+    taskResultId: string,
+  ): Promise<
+    { review: TaskResultReview; findings: RunnerReviewInput["findings"] }[]
+  >;
   deliverTaskResult(input: {
     tenantId: string;
     taskResultId: string;
     requiredReviewers: string[];
+    revisionRequestIds: string[];
   }): Promise<TaskResult>;
   raiseOperatorConsultation(input: {
     tenantId: string;

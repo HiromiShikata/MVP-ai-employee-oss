@@ -5,6 +5,7 @@ export type TaskStep = {
   tenantId: string;
   taskId: string;
   position: number;
+  round?: number;
   kind: TaskStepKind;
   status?: "waiting" | "done";
   instruction: string;

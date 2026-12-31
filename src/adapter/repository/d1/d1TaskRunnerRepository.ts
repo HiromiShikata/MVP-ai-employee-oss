@@ -23,6 +23,7 @@ import type {
 } from "../../../domain/entity/taskResult";
 import type { TaskResultReview } from "../../../domain/entity/taskResultReview";
 import type { TaskResultReviewFinding } from "../../../domain/entity/taskResultReviewFinding";
+import type { TaskResultRevisionRequest } from "../../../domain/entity/taskResultRevisionRequest";
 import type { TaskResultSource } from "../../../domain/entity/taskResultSource";
 import type { TaskStep, TaskStepKind } from "../../../domain/entity/taskStep";
 import type { TaskStepRun } from "../../../domain/entity/taskStepRun";
@@ -55,6 +56,7 @@ type TaskRow = {
   heldReason: string | null;
   operatorGuided: number;
   position: number;
+  round: number;
   estimatedMinutes: number | null;
   estimatedFinishAt: string | null;
   startedAt: string | null;
@@ -66,6 +68,7 @@ type StepRow = {
   tenantId: string;
   taskId: string;
   position: number;
+  round: number;
   kind: TaskStepKind;
   status: "waiting" | "done";
   instruction: string;
@@ -87,6 +90,7 @@ type ResultRow = {
   tenantId: string;
   taskId: string;
   version: number;
+  round: number;
   body: string;
   status: TaskResultStatus;
   createdAt: string;
@@ -216,6 +220,30 @@ export class D1TaskRunnerRepository
     return rows.results.map(taskOf);
   }
 
+  public async findDeliveredRevisionTask(
+    tenantId: string,
+    employeeId: string,
+  ): Promise<Task | null> {
+    return this.database
+      .prepare(
+        `SELECT t.id, t.tenant_id AS tenantId, t.employee_id AS employeeId,
+          t.organization_id AS organizationId, t.task_type_id AS taskTypeId,
+          t.title, t.body, t.status, t.held_reason AS heldReason,
+          t.operator_guided AS operatorGuided, t.estimated_minutes AS estimatedMinutes,
+          t.estimated_finish_at AS estimatedFinishAt, t.started_at AS startedAt,
+          t.position, t.source_chat_message_id AS sourceEmployeeChatMessageId,
+          t.created_at AS createdAt
+         FROM tasks t
+         JOIN task_results r ON r.tenant_id = t.tenant_id AND r.task_id = t.id
+         JOIN task_result_revision_requests q ON q.tenant_id = r.tenant_id AND q.task_result_id = r.id
+         WHERE t.tenant_id = ? AND t.employee_id = ? AND t.status = 'delivered'
+           AND q.resolved_task_result_id IS NULL
+         LIMIT 1`,
+      )
+      .bind(tenantId, employeeId)
+      .first<Task>();
+  }
+
   public async findTask(
     tenantId: string,
     taskId: string,
@@ -280,7 +308,7 @@ export class D1TaskRunnerRepository
   ): Promise<TaskStep[]> {
     const rows = await this.database
       .prepare(
-        "SELECT id, tenant_id AS tenantId, task_id AS taskId, position, kind, status, instruction FROM task_steps WHERE tenant_id = ? AND task_id = ? ORDER BY position",
+        "SELECT id, tenant_id AS tenantId, task_id AS taskId, position, round, kind, status, instruction FROM task_steps WHERE tenant_id = ? AND task_id = ? ORDER BY position",
       )
       .bind(tenantId, taskId)
       .all<StepRow>();
@@ -292,13 +320,14 @@ export class D1TaskRunnerRepository
       steps.map((step) =>
         this.database
           .prepare(
-            "INSERT INTO task_steps (id, tenant_id, task_id, position, status, instruction, kind) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO task_steps (id, tenant_id, task_id, position, round, status, instruction, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
           )
           .bind(
             step.id,
             step.tenantId,
             step.taskId,
             step.position,
+            step.round ?? 0,
             step.status,
             step.instruction,
             step.kind,
@@ -313,7 +342,7 @@ export class D1TaskRunnerRepository
   ): Promise<TaskStep | null> {
     return this.database
       .prepare(
-        "SELECT id, tenant_id AS tenantId, task_id AS taskId, position, kind, status, instruction FROM task_steps WHERE tenant_id = ? AND id = ?",
+        "SELECT id, tenant_id AS tenantId, task_id AS taskId, position, round, kind, status, instruction FROM task_steps WHERE tenant_id = ? AND id = ?",
       )
       .bind(tenantId, stepId)
       .first<StepRow>();
@@ -455,11 +484,114 @@ export class D1TaskRunnerRepository
   ): Promise<TaskResult[]> {
     const rows = await this.database
       .prepare(
-        "SELECT id, tenant_id AS tenantId, task_id AS taskId, version, body, status, created_at AS createdAt FROM task_results WHERE tenant_id = ? AND task_id = ? ORDER BY version",
+        "SELECT id, tenant_id AS tenantId, task_id AS taskId, version, round, body, status, created_at AS createdAt FROM task_results WHERE tenant_id = ? AND task_id = ? ORDER BY version",
       )
       .bind(tenantId, taskId)
       .all<ResultRow>();
     return rows.results;
+  }
+
+  public async listRevisionRequests(
+    tenantId: string,
+    taskId: string,
+  ): Promise<TaskResultRevisionRequest[]> {
+    const rows = await this.database
+      .prepare(
+        "SELECT r.id, r.tenant_id AS tenantId, r.task_result_id AS taskResultId, r.start_line AS startLine, r.end_line AS endLine, r.body, r.requested_by_user_id AS requestedByUserId, r.resolved_task_result_id AS resolvedTaskResultId, r.round, r.created_at AS createdAt FROM task_result_revision_requests r JOIN task_results t ON t.id = r.task_result_id AND t.tenant_id = r.tenant_id WHERE r.tenant_id = ? AND t.task_id = ? ORDER BY r.created_at, r.id",
+      )
+      .bind(tenantId, taskId)
+      .all<TaskResultRevisionRequest>();
+    return rows.results;
+  }
+
+  public async startTaskRevisionRound(input: {
+    tenantId: string;
+    taskId: string;
+    steps: TaskStep[];
+    revisionRequestIds: string[];
+    estimatedMinutes: number;
+    estimatedFinishAt: string;
+  }): Promise<void> {
+    const statements = [
+      ...input.steps.map((step) =>
+        this.database
+          .prepare(
+            "INSERT INTO task_steps (id, tenant_id, task_id, position, round, status, instruction, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+          )
+          .bind(
+            step.id,
+            step.tenantId,
+            step.taskId,
+            step.position,
+            step.round ?? 0,
+            step.status,
+            step.instruction,
+            step.kind,
+          ),
+      ),
+      ...input.revisionRequestIds.map((requestId) =>
+        this.database
+          .prepare(
+            "UPDATE task_result_revision_requests SET round = (SELECT round FROM task_steps WHERE tenant_id = ? AND task_id = ? AND round > 0 ORDER BY round DESC LIMIT 1) WHERE tenant_id = ? AND id = ? AND resolved_task_result_id IS NULL",
+          )
+          .bind(input.tenantId, input.taskId, input.tenantId, requestId),
+      ),
+      this.database
+        .prepare(
+          "UPDATE tasks SET estimated_minutes = ?, estimated_finish_at = ? WHERE tenant_id = ? AND id = ?",
+        )
+        .bind(
+          input.estimatedMinutes,
+          input.estimatedFinishAt,
+          input.tenantId,
+          input.taskId,
+        ),
+    ];
+    await this.database.batch(statements);
+  }
+
+  public async deliverTaskResultAtomic(input: {
+    tenantId: string;
+    taskId: string;
+    taskResultId: string;
+    revisionRequestIds: string[];
+  }): Promise<void> {
+    const statements = [
+      this.database
+        .prepare(
+          "UPDATE task_results SET status = 'delivered' WHERE tenant_id = ? AND id = ? AND EXISTS (SELECT 1 FROM tasks WHERE tenant_id = ? AND id = ? AND status IN ('working', 'delivered'))",
+        )
+        .bind(input.tenantId, input.taskResultId, input.tenantId, input.taskId),
+      ...input.revisionRequestIds.map((requestId) =>
+        this.database
+          .prepare(
+            "UPDATE task_result_revision_requests SET resolved_task_result_id = ? WHERE tenant_id = ? AND id = ? AND resolved_task_result_id IS NULL",
+          )
+          .bind(input.taskResultId, input.tenantId, requestId),
+      ),
+      this.database
+        .prepare(
+          "UPDATE task_steps SET status = 'done' WHERE tenant_id = ? AND task_id = ? AND kind = 'deliver' AND round = (SELECT round FROM task_results WHERE tenant_id = ? AND id = ?)",
+        )
+        .bind(input.tenantId, input.taskId, input.tenantId, input.taskResultId),
+      this.database
+        .prepare(
+          "UPDATE task_step_runs SET ended_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), result = 'passed', output = COALESCE(output, ''), error = NULL WHERE tenant_id = ? AND task_step_id IN (SELECT id FROM task_steps WHERE tenant_id = ? AND task_id = ? AND kind = 'deliver' AND round = (SELECT round FROM task_results WHERE tenant_id = ? AND id = ?)) AND ended_at IS NULL",
+        )
+        .bind(
+          input.tenantId,
+          input.tenantId,
+          input.taskId,
+          input.tenantId,
+          input.taskResultId,
+        ),
+      this.database
+        .prepare(
+          `UPDATE tasks SET status = CASE WHEN EXISTS (SELECT 1 FROM task_result_revision_requests q JOIN task_results r ON r.id = q.task_result_id WHERE q.tenant_id = tasks.tenant_id AND r.task_id = tasks.id AND q.resolved_task_result_id IS NULL) THEN 'waiting' ELSE 'delivered' END, held_reason = NULL WHERE tenant_id = ? AND id = ? AND status = 'working'`,
+        )
+        .bind(input.tenantId, input.taskId),
+    ];
+    await this.database.batch(statements);
   }
 
   public async findResult(
@@ -468,7 +600,7 @@ export class D1TaskRunnerRepository
   ): Promise<TaskResult | null> {
     return this.database
       .prepare(
-        "SELECT id, tenant_id AS tenantId, task_id AS taskId, version, body, status, created_at AS createdAt FROM task_results WHERE tenant_id = ? AND id = ?",
+        "SELECT id, tenant_id AS tenantId, task_id AS taskId, version, round, body, status, created_at AS createdAt FROM task_results WHERE tenant_id = ? AND id = ?",
       )
       .bind(tenantId, resultId)
       .first<ResultRow>();
@@ -477,13 +609,14 @@ export class D1TaskRunnerRepository
   public async saveResult(result: TaskResult): Promise<void> {
     await this.database
       .prepare(
-        "INSERT INTO task_results (id, tenant_id, task_id, version, body, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET status = excluded.status",
+        "INSERT INTO task_results (id, tenant_id, task_id, version, round, body, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET status = excluded.status",
       )
       .bind(
         result.id,
         result.tenantId,
         result.taskId,
         result.version,
+        result.round ?? 0,
         result.body,
         result.status,
         result.createdAt,

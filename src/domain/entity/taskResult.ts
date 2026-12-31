@@ -14,6 +14,7 @@ export type TaskResult = {
   tenantId: string;
   taskId: string;
   version: number;
+  round?: number;
   body: string;
   status: TaskResultStatus;
   createdAt: string;
