@@ -182,6 +182,62 @@ describe("invitation acceptance", () => {
 });
 
 describe("navigation and public routes", () => {
+  it.each([false, true])(
+    "shows chat entry points only when the chat feature is %s",
+    async (chat) => {
+      window.history.replaceState(null, "", "/employees/employee-1");
+      vi.mocked(apiRequest).mockImplementation(async (_method, path) => {
+        if (path === "/api/auth/session") return owner;
+        if (path === "/api/features") return { chat };
+        throw new Error(`Unexpected API request: ${path}`);
+      });
+      vi.mocked(useResource).mockImplementation((path: string) => {
+        if (path === "/api/notifications") {
+          return {
+            data: { items: [], unread: 0 },
+            error: null,
+            reload: vi.fn(),
+          };
+        }
+        if (path === "/api/employees/employee-1") {
+          return {
+            data: {
+              employee: {
+                id: "employee-1",
+                name: "AI社員A",
+                occupationName: "技術者",
+                state: "idle",
+                photoKey: null,
+                currentTask: null,
+              },
+              currentSteps: [],
+              waiting: [],
+              consulting: [],
+              finished: [],
+              timeline: [],
+            },
+            error: null,
+            reload: vi.fn(),
+          };
+        }
+        return { data: { count: 0 }, error: null, reload: vi.fn() };
+      });
+
+      render(<App />);
+
+      expect(
+        await screen.findByRole("heading", { name: "AI社員A" }),
+      ).toBeTruthy();
+      if (chat) {
+        expect(screen.getByRole("link", { name: "会話" })).toBeTruthy();
+        expect(screen.getByRole("link", { name: "会話を開く" })).toBeTruthy();
+      } else {
+        expect(screen.queryByRole("link", { name: "会話" })).toBeNull();
+        expect(screen.queryByRole("link", { name: "会話を開く" })).toBeNull();
+      }
+    },
+  );
+
   it("offers operator navigation to SuperAdmin but not tenant management", () => {
     renderLayout(superAdmin);
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppDisplay } from "./AppDisplay";
 import { AuditLogPage } from "./auditLog";
-import { ChatPage } from "./chat";
+import { ChatDrawerPanel, ChatPage } from "./chat";
 import { ConsultationListPage, ConsultationPage } from "./consultation";
 import { useConsultationOpenCount } from "./consultation/adapter/repository/useConsultationOpenCount";
 import { ContractPage } from "./contract";
@@ -11,6 +11,7 @@ import {
   EmployeeInstructionPage,
   EmployeePage,
 } from "./employee";
+import { EmployeeAccountsPage } from "./employeeAccount";
 import { AppLayout } from "./layout/adapter/presentation/AppLayout";
 import { OperatorPage } from "./operator";
 import {
@@ -32,8 +33,10 @@ import { ApiError, apiRequest } from "./shared/adapter/repository/apiClient";
 import { useLocationPath } from "./shared/adapter/repository/navigation";
 import { useResource } from "./shared/adapter/repository/useResource";
 import {
+  actorCanManageEmployeeAccounts,
   actorCanManageSettings,
   actorCanManageUsers,
+  actorCanViewTasks,
   actorHomePath,
   routeMatch,
 } from "./shared/domain/route";
@@ -53,11 +56,13 @@ function AuthenticatedApp({
   pathname,
   search,
   onActorChange,
+  chatEnabled,
 }: {
   actor: Actor;
   pathname: string;
   search: string;
   onActorChange: (actor: Actor | null) => void;
+  chatEnabled: boolean;
 }) {
   const notifications = useResource<{
     items: UserNotification[];
@@ -77,6 +82,13 @@ function AuthenticatedApp({
     navigate("/login");
   };
   const manageUsers = actorCanManageUsers(actor);
+  const drawerChatId = new URLSearchParams(search).get("chat");
+  const closeChatDrawer = () => {
+    const query = new URLSearchParams(search);
+    query.delete("chat");
+    const rest = query.toString();
+    navigate(rest === "" ? pathname : `${pathname}?${rest}`);
+  };
   const page = () => {
     if (pathname === "/employees") return <EmployeePage actor={actor} />;
     if (pathname === "/employees/new") {
@@ -99,7 +111,11 @@ function AuthenticatedApp({
     const employee = /^\/employees\/([^/]+)$/.exec(pathname);
     if (employee) {
       return (
-        <EmployeeDetailPage actor={actor} employeeId={employee[1] ?? ""} />
+        <EmployeeDetailPage
+          actor={actor}
+          employeeId={employee[1] ?? ""}
+          chatEnabled={chatEnabled}
+        />
       );
     }
     if (pathname === "/tasks") return <TaskPage actor={actor} />;
@@ -113,7 +129,34 @@ function AuthenticatedApp({
         />
       );
     }
-    if (pathname === "/chats") return <ChatPage />;
+    if (pathname === "/chats") {
+      if (!chatEnabled) return <Forbidden />;
+      const employeeId =
+        new URLSearchParams(search).get("employee") ?? undefined;
+      return actorCanViewTasks(actor) ? (
+        <ChatPage actor={actor} employeeId={employeeId} />
+      ) : (
+        <Forbidden />
+      );
+    }
+    const chat = routeMatch("/chats/*", pathname);
+    if (chat) {
+      if (!chatEnabled) return <Forbidden />;
+      return actorCanViewTasks(actor) ? (
+        <ChatPage chatId={chat[0] ?? ""} actor={actor} />
+      ) : (
+        <Forbidden />
+      );
+    }
+    const accounts = /^\/employees\/([^/]+)\/accounts$/.exec(pathname);
+    if (accounts) {
+      if (!chatEnabled) return <Forbidden />;
+      return actorCanManageEmployeeAccounts(actor) ? (
+        <EmployeeAccountsPage employeeId={accounts[1] ?? ""} />
+      ) : (
+        <Forbidden />
+      );
+    }
     const consultation = routeMatch("/consultations/*", pathname);
     if (consultation) {
       return (
@@ -195,9 +238,19 @@ function AuthenticatedApp({
       }}
       onNotificationRead={read}
       onLogout={logout}
+      chatEnabled={chatEnabled}
       key={pathname}
     >
-      {page()}
+      <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="min-w-0 flex-1">{page()}</div>
+        {chatEnabled && drawerChatId && actorCanViewTasks(actor) ? (
+          <ChatDrawerPanel
+            chatId={drawerChatId}
+            actor={actor}
+            onClose={closeChatDrawer}
+          />
+        ) : null}
+      </div>
     </AppLayout>
   );
 }
@@ -206,6 +259,7 @@ export function App() {
   const { pathname, search } = useLocationPath();
   const [actor, setActor] = useState<Actor | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [chatEnabled, setChatEnabled] = useState(false);
   const load = useCallback(async () => {
     try {
       setActor(await apiRequest<Actor>("GET", "/api/auth/session"));
@@ -220,6 +274,11 @@ export function App() {
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    void apiRequest<{ chat: boolean }>("GET", "/api/features")
+      .then((features) => setChatEnabled(features.chat))
+      .catch(() => setChatEnabled(false));
+  }, []);
   const signIn = (signedIn: Actor) => {
     setActor(signedIn);
     navigate(actorHomePath(signedIn));
@@ -272,6 +331,7 @@ export function App() {
       pathname={pathname}
       search={search}
       onActorChange={setActor}
+      chatEnabled={chatEnabled}
     />
   );
 }

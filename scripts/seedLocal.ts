@@ -76,6 +76,13 @@ for (const employee of [
     `INSERT OR IGNORE INTO employee_organizations (id, tenant_id, employee_id, organization_id) VALUES ('${employee[0]}-organization', ${quote(TENANT_ID)}, '${employee[0]}', '${employee[3]}')`,
   );
 }
+statements.push(
+  `INSERT OR IGNORE INTO employee_external_service_accounts (id, tenant_id, employee_id, external_service_id, status, external_user_id, display_name, connected_at, created_at) VALUES ('seed-slack-account', ${quote(TENANT_ID)}, 'seed-employee-1', 'slack', 'connected', 'UAI-seed', 'AI社員 1', ${quote(now)}, ${quote(now)})`,
+  `INSERT OR IGNORE INTO user_external_service_accounts (id, tenant_id, user_id, external_service_id, status, external_user_id, linked_at) VALUES ('seed-user-slack', ${quote(TENANT_ID)}, 'seed-user-owner', 'slack', 'connected', 'U1-seed', ${quote(now)})`,
+  `INSERT OR IGNORE INTO employee_external_service_account_targets (id, tenant_id, account_id, target, external_channel_name, organization_id, created_at) VALUES ('seed-slack-target', ${quote(TENANT_ID)}, 'seed-slack-account', 'C-seed-general', 'general', 'seed-development', ${quote(now)})`,
+  `INSERT OR IGNORE INTO employee_chats (id, tenant_id, employee_id, organization_id, title, external_channel_id, direct_user_id, created_at) VALUES ('seed-channel-chat', ${quote(TENANT_ID)}, 'seed-employee-1', 'seed-development', 'general', 'C-seed-general', NULL, ${quote(now)}), ('seed-direct-chat', ${quote(TENANT_ID)}, 'seed-employee-1', 'seed-development', '1 対 1', NULL, 'seed-user-owner', ${quote(now)})`,
+  `INSERT OR IGNORE INTO employee_chat_messages (id, tenant_id, employee_chat_id, sender_kind, sender_user_id, body, created_at) VALUES ('seed-channel-message-1', ${quote(TENANT_ID)}, 'seed-channel-chat', 'employee', NULL, '星川工房株式会社の仕事を確認しました', ${quote(now)}), ('seed-direct-message-1', ${quote(TENANT_ID)}, 'seed-direct-chat', 'user', 'seed-user-owner', '星川工房株式会社の仕事を相談します', ${quote(now)}), ('seed-direct-message-2', ${quote(TENANT_ID)}, 'seed-direct-chat', 'employee', NULL, '星川工房株式会社の進め方を確認しました', ${quote(now)})`,
+);
 
 for (const task of [
   {

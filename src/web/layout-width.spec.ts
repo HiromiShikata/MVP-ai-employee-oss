@@ -144,3 +144,54 @@ test("primary button uses the design token color", async ({ page }) => {
     )
     .toBe("rgb(47, 94, 158)");
 });
+
+test("ChatDrawer keeps the composer in the smartphone viewport while messages scroll", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/iframe.html?id=chat-chatdrawer--default&viewMode=story");
+  await page.waitForSelector('aside[aria-label="会話"]');
+
+  const drawer = page.locator('aside[aria-label="会話"]');
+  const input = page.getByPlaceholder("発言");
+  const send = page.getByRole("button", { name: "送る" });
+  const messages = page.locator('ol[aria-label="発言"]');
+
+  await expect(input).toBeVisible();
+  await expect(send).toBeVisible();
+
+  const [drawerBox, inputBox, sendBox] = await Promise.all([
+    drawer.boundingBox(),
+    input.boundingBox(),
+    send.boundingBox(),
+  ]);
+  if (drawerBox === null || inputBox === null || sendBox === null) {
+    throw new Error("Expected the drawer and composer controls to be visible");
+  }
+
+  for (const box of [inputBox, sendBox]) {
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    expect(box.y + box.height).toBeLessThanOrEqual(844);
+  }
+  expect(drawerBox.y + drawerBox.height).toBe(844);
+
+  const drawerScroll = await drawer.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+  }));
+  expect(drawerScroll.scrollHeight).toBeLessThanOrEqual(
+    drawerScroll.clientHeight,
+  );
+
+  const messageScroll = await messages.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    overflowY: getComputedStyle(element).overflowY,
+  }));
+  expect(messageScroll.scrollHeight).toBeGreaterThan(
+    messageScroll.clientHeight,
+  );
+  expect(["auto", "scroll"]).toContain(messageScroll.overflowY);
+});

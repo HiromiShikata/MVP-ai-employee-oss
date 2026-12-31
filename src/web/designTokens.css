@@ -40,6 +40,9 @@
   --color-state-neutral: var(--design-muted);
   --color-state-neutral-tint: #edf0f3;
   --color-figure-background: #f1f5f8;
+  --chat-selected-row: #edf4fb;
+  --chat-user-bubble: #eaf1f9;
+  --chat-employee-bubble: #f3f6f9;
   --background: var(--design-background);
   --foreground: var(--design-text);
   --primary: var(--design-primary);
@@ -129,4 +132,7 @@
   --color-state-neutral: var(--design-muted);
   --color-state-neutral-tint: #edf0f3;
   --color-figure-background: #f1f5f8;
+  --color-chat-selected-row: var(--chat-selected-row);
+  --color-chat-user-bubble: var(--chat-user-bubble);
+  --color-chat-employee-bubble: var(--chat-employee-bubble);
 }

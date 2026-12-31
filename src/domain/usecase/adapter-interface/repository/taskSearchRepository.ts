@@ -15,6 +15,7 @@ export type TaskSearchHit = {
 export type TaskSearchCriteria = {
   tenantId: string;
   organizationIds: string[] | null;
+  viewerUserId: string;
   includeMessages: boolean;
   query: string;
   limit: number;

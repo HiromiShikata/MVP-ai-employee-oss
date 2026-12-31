@@ -5,6 +5,7 @@
   "compatibility_date": "2026-12-01",
   "vars": {
     "APP_ORIGIN": "https://demo-ai-employee.example.test",
+    "CHAT_ENABLED": "false",
   },
   "assets": {
     "directory": "./dist/web",
@@ -25,7 +26,7 @@
     }
   ],
   "triggers": {
-    "crons": ["0 0 * * *", "0 15 * * *"]
+    "crons": ["0 0 * * *", "0 15 * * *", "* * * * *"]
   },
   "env": {
     "staging": {
@@ -33,7 +34,8 @@
       "main": "src/worker/index.ts",
       "compatibility_date": "2026-12-01",
       "vars": {
-        "APP_ORIGIN": "NOT_PROVISIONED"
+        "APP_ORIGIN": "NOT_PROVISIONED",
+        "CHAT_ENABLED": "false"
       },
       "assets": {
         "directory": "./dist/web",
@@ -54,7 +56,7 @@
         }
       ],
       "triggers": {
-        "crons": ["0 0 * * *", "0 15 * * *"]
+        "crons": ["0 0 * * *", "0 15 * * *", "* * * * *"]
       }
     },
     "production": {
@@ -62,7 +64,8 @@
       "main": "src/worker/index.ts",
       "compatibility_date": "2026-12-01",
       "vars": {
-        "APP_ORIGIN": "NOT_PROVISIONED"
+        "APP_ORIGIN": "NOT_PROVISIONED",
+        "CHAT_ENABLED": "false"
       },
       "assets": {
         "directory": "./dist/web",
@@ -83,7 +86,7 @@
         }
       ],
       "triggers": {
-        "crons": ["0 0 * * *", "0 15 * * *"]
+        "crons": ["0 0 * * *", "0 15 * * *", "* * * * *"]
       }
     }
   }

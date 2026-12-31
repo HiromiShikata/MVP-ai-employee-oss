@@ -32,6 +32,7 @@ import type { UserInvitationRepository } from "./adapter-interface/repository/us
 import type { UserNotificationRepository } from "./adapter-interface/repository/userNotificationRepository";
 import type { UserRepository } from "./adapter-interface/repository/userRepository";
 import type { TwoFactorSecretSealer } from "./adapter-interface/twoFactorSecretSealer";
+import type { ChatDependencies } from "./chatDependencies";
 import type { TaskRunnerDependencies } from "./taskRunnerUseCase";
 
 export type Dependencies = {
@@ -71,6 +72,7 @@ export type Dependencies = {
   taskContext: TaskContextRepository;
   customerConsultationInbox: CustomerConsultationInboxRepository;
   newId: () => string;
+  chat: ChatDependencies;
   operatorConsultations: OperatorConsultationRepository;
   operatorOccupations: OperatorOccupationRepository;
   operatorCosts: OperatorCostRepository;

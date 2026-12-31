@@ -61,11 +61,13 @@ export function EmployeeDetailView({
   now,
   canRequest,
   canManage,
+  chatEnabled = true,
 }: {
   detail: EmployeeDetail;
   now: Date;
   canRequest: boolean;
   canManage: boolean;
+  chatEnabled?: boolean;
 }) {
   const { employee, currentSteps, waiting, consulting, finished } = detail;
   const figure = occupationFigureOf(employee.occupationName);
@@ -98,11 +100,13 @@ export function EmployeeDetailView({
               </AppLink>
             </Button>
           ) : null}
-          <Button asChild variant="outline" className="h-11 font-bold">
-            <AppLink href={`/chats?employee=${employee.id}`}>
-              会話を開く
-            </AppLink>
-          </Button>
+          {chatEnabled ? (
+            <Button asChild variant="outline" className="h-11 font-bold">
+              <AppLink href={`/chats?employee=${employee.id}`}>
+                会話を開く
+              </AppLink>
+            </Button>
+          ) : null}
           {canRequest && employee.state !== "retired" ? (
             <Button asChild className="h-11 font-bold">
               <AppLink href="/tasks">仕事を頼む</AppLink>
