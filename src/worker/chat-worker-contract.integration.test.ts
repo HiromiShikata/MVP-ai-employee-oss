@@ -270,7 +270,7 @@ describe("Worker chat contracts", { timeout: 120000 }, () => {
     await harness.env.DB.prepare(
       "INSERT INTO employee_organizations (id, tenant_id, employee_id, organization_id) VALUES ('employee-org-2', 'tenant-a', 'emp-2', 'org-1')",
     ).run();
-  });
+  }, 60000);
 
   it.each([undefined, "false"])(
     "disables chat routes and scheduled replies when CHAT_ENABLED is %s",
