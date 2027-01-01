@@ -131,8 +131,6 @@ export function dependenciesOf(env: Env, origin: string): Dependencies {
 }
 
 const RETIRED_EMPLOYEE_WORK_DELETE_CRON = "0 15 * * *";
-// Wakes the runner of every employee that still has unfinished work, so a
-// task returned to waiting by an answer is picked up within one minute.
 export const EMPLOYEE_RUNNER_SWEEP_CRON = "* * * * *";
 
 async function retiredEmployeeWorkDelete(env: Env): Promise<void> {

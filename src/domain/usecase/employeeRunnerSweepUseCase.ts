@@ -16,11 +16,6 @@ export type EmployeeRunnerSweepDependencies = {
 
 export type EmployeeRunnerSweepResult = { wokenCount: number };
 
-// Wakes the runner of every employee that still has a waiting or working task.
-// This covers tasks returned to waiting by an answer, and runners whose alarm
-// was lost, so that no employee waits longer than one sweep interval.
-// Each wake is attempted even when another one fails; the failures are then
-// raised together so the caller sees every employee that was not woken.
 export async function employeeRunnerSweep(
   dependencies: EmployeeRunnerSweepDependencies,
 ): Promise<EmployeeRunnerSweepResult> {
