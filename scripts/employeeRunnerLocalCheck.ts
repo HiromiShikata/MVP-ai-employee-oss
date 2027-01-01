@@ -254,21 +254,13 @@ async function waitForRunningStepOfBothTasks(
 ): Promise<RunningStep[]> {
   const deadline = Date.now() + WAIT_LIMIT_MS;
   const runningSql = `SELECT s.task_id AS taskId, s.id AS stepId FROM task_step_runs r JOIN task_steps s ON s.id = r.task_step_id AND s.tenant_id = r.tenant_id WHERE r.ended_at IS NULL AND s.task_id IN (${quoteList(taskIds)})`;
-  const finishedSql = `SELECT DISTINCT s.task_id AS taskId FROM task_step_runs r JOIN task_steps s ON s.id = r.task_step_id AND s.tenant_id = r.tenant_id WHERE r.ended_at IS NOT NULL AND s.task_id IN (${quoteList(taskIds)})`;
   while (Date.now() < deadline) {
     const running = readD1(runningSql).map((row) => ({
       taskId: String(row.taskId),
       stepId: String(row.stepId),
     }));
     const runningTaskIds = new Set(running.map((step) => step.taskId));
-    const finishedTaskIds = new Set(
-      readD1(finishedSql).map((row) => String(row.taskId)),
-    );
-    if (
-      taskIds.every(
-        (taskId) => runningTaskIds.has(taskId) && finishedTaskIds.has(taskId),
-      )
-    ) {
+    if (taskIds.every((taskId) => runningTaskIds.has(taskId))) {
       return running;
     }
     await sleep(FAST_POLL_INTERVAL_MS);
