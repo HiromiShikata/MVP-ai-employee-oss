@@ -283,6 +283,7 @@ describe("operator screens", () => {
               taskId: "task",
               taskTypeName: "請求書確認",
               title: null,
+              createdAt: "2027-01-02T09:30:00.000Z",
               costYen: 82000,
             },
           ],
