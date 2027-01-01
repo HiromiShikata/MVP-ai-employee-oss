@@ -11,7 +11,9 @@ SEED_PASSWORD='<8 characters or more>' SEED_OWNER_EMAIL='<Owner email address>' 
 npm run start:local
 ```
 
-The environment variables are `SEED_PASSWORD`, `SEED_OWNER_EMAIL`, `SEED_SUPER_ADMIN_EMAIL`, `APP_ORIGIN`, `AWS_SES_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `MAIL_FROM`, `OPERATOR_EMAIL`, and `TWO_FACTOR_SECRET_KEY`. `TWO_FACTOR_SECRET_KEY` is a Base64-encoded 32-byte key used to encrypt the two-factor authentication secret and is not stored in the repository. For local execution, put the output of `TWO_FACTOR_SECRET_KEY=$(openssl rand -base64 32)` in `.dev.vars`. In production, configure it before release with `wrangler secret put TWO_FACTOR_SECRET_KEY`. Local execution uses Wrangler's local D1 and R2 emulation.
+The environment variables are `SEED_PASSWORD`, `SEED_OWNER_EMAIL`, `SEED_SUPER_ADMIN_EMAIL`, `APP_ORIGIN`, `AWS_SES_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `MAIL_FROM`, `OPERATOR_EMAIL`, `TWO_FACTOR_SECRET_KEY`, and `TASK_REVISION_ENABLED`. `TWO_FACTOR_SECRET_KEY` is a Base64-encoded 32-byte key used to encrypt the two-factor authentication secret and is not stored in the repository. For local execution, put the output of `TWO_FACTOR_SECRET_KEY=$(openssl rand -base64 32)` in `.dev.vars`. In production, configure it before release with `wrangler secret put TWO_FACTOR_SECRET_KEY`. Local execution uses Wrangler's local D1 and R2 emulation.
+
+The customer revision of a delivered result is off by default. Turn it on by setting `TASK_REVISION_ENABLED` to `true` for the worker, and `VITE_TASK_REVISION_ENABLED` to `true` when the web app is built. The revision requests and the result versions are only created while the worker flag is on, so the two flags must be set together. Neither is set in `wrangler.jsonc`, so the feature stays off in every deployment until they are set.
 
 ## Deploying to Cloudflare
 

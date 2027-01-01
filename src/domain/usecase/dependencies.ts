@@ -35,6 +35,7 @@ import type { TwoFactorSecretSealer } from "./adapter-interface/twoFactorSecretS
 import type { TaskRunnerDependencies } from "./taskRunnerUseCase";
 
 export type Dependencies = {
+  taskRevisionEnabled?: boolean;
   users: UserRepository;
   sessions: SessionRepository;
   userInvitations: UserInvitationRepository;

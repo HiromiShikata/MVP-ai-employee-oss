@@ -45,7 +45,7 @@ export function TaskProgressView({
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {progress && (progress.resultVersions ?? []).length > 0 ? (
+        {progress && (progress.resultVersions ?? []).length > 1 ? (
           <label className="flex min-h-11 items-center gap-2 text-sm">
             版
             <select
@@ -94,11 +94,13 @@ export function TaskProgressView({
       {progress && progress.steps.length > 0 ? (
         <div className="grid gap-3">
           {[...new Set(progress.steps.map((step) => step.round ?? 0))].map(
-            (round) => (
+            (round, _index, rounds) => (
               <section key={round} className="grid gap-1">
-                <h3 className="text-sm font-bold">
-                  {round === 0 ? "初回" : `直し ${round}`}
-                </h3>
+                {rounds.length > 1 ? (
+                  <h3 className="text-sm font-bold">
+                    {round === 0 ? "初回" : `直し ${round}`}
+                  </h3>
+                ) : null}
                 <ol className="grid">
                   {progress.steps
                     .filter((step) => (step.round ?? 0) === round)

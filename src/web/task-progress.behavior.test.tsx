@@ -50,9 +50,13 @@ beforeEach(() => {
   resourceData.clear();
   apiRequestMock.mockReset();
   window.history.replaceState(null, "", "/tasks/task-1");
+  vi.stubEnv("VITE_TASK_REVISION_ENABLED", "true");
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 
 describe("task progress screen", () => {
   it("renders step states, remaining time, numbered result lines, sources, reviews, and revision drafts", () => {
@@ -482,5 +486,52 @@ describe("task progress screen", () => {
 
     expect(screen.getByText("初回")).toBeTruthy();
     expect(screen.getByText("直し 1")).toBeTruthy();
+  });
+});
+
+describe("task revision flag while it is off", () => {
+  it("shows the delivered result without a revision request or version switch", () => {
+    vi.stubEnv("VITE_TASK_REVISION_ENABLED", "false");
+    resourceData.set("/api/tasks/task-1", {
+      id: "task-1",
+      title: "旧い設定",
+      body: "本文",
+      status: "delivered",
+      employeeName: "AI 花子",
+      occupationName: "営業",
+      organizationName: "営業部",
+      createdAt: "2026-12-30T01:00:00.000Z",
+    });
+    resourceData.set("/api/tasks/task-1/progress", {
+      steps: [],
+      remainingMinutes: null,
+      result: {
+        id: "result-1",
+        version: 1,
+        body: "初版の成果",
+        createdAt: "2026-12-30T01:00:00.000Z",
+        sources: [],
+        reviews: [],
+        revisionRequests: [],
+      },
+      resultVersions: [
+        { id: "result-1", version: 1, createdAt: "2026-12-30T01:00:00.000Z" },
+      ],
+      resolvedRevisionRequests: [],
+    });
+
+    render(
+      <TaskDetailPage
+        actor={actor}
+        taskId="task-1"
+        onConsultationAnswered={async () => undefined}
+      />,
+    );
+
+    expect(screen.getByText("初版の成果")).toBeTruthy();
+    expect(
+      screen.queryByRole("textbox", { name: "直してほしいこと" }),
+    ).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
 });

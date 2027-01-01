@@ -58,6 +58,7 @@ export interface Env {
   OPERATOR_EMAIL?: string;
   TWO_FACTOR_SECRET_KEY?: string;
   RUNNER_TOKEN?: string;
+  TASK_REVISION_ENABLED?: string;
 }
 
 function mailerOf(
@@ -107,6 +108,7 @@ export function dependenciesOf(env: Env, origin: string): Dependencies {
     userNotifications: new D1UserNotificationRepository(env.DB),
     mailer: mailerOf(env),
     origin,
+    taskRevisionEnabled: env.TASK_REVISION_ENABLED === "true",
     now: () => new Date(),
     files: env.FILES,
     operatorEmail: env.OPERATOR_EMAIL ?? null,

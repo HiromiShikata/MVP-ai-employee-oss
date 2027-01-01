@@ -33,6 +33,7 @@ import {
   TASK_SEARCH_PAGE_SIZE,
   useTaskSearch,
 } from "./adapter/repository/useTaskSearch";
+import { taskRevisionEnabled } from "./taskRevisionFeature";
 
 function actorCanRequest(actor: Actor): boolean {
   return actor.isOwner || actor.permissions.includes("task_request");
@@ -291,6 +292,7 @@ export function TaskDetailPage({
               result={result}
               actions={accept}
               revisable={
+                taskRevisionEnabled() &&
                 canRequest &&
                 live &&
                 latestSelected &&

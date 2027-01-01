@@ -1944,6 +1944,45 @@ describe("runEmployeeLoop engineer workspace", () => {
     expect(world.repository.consultations).toHaveLength(0);
   });
 
+  it("holds a revision canceled during its planning without starting revision steps", async () => {
+    const world = await deliveredRevisionWorld();
+    const callsBeforeRevision = world.calls.length;
+    const defaultModel = world.dependencies.models["gpt-6-luna"];
+    world.dependencies.models["gpt-6-luna"] = {
+      complete: async (request) => {
+        if (
+          request.purpose === "plan" &&
+          request.prompt.includes("Clarify line 2")
+        ) {
+          const task = world.repository.tasks.get("task-1");
+          if (task)
+            world.repository.tasks.set("task-1", {
+              ...task,
+              status: "canceled",
+            });
+          return { text: passingPlan() };
+        }
+        return defaultModel.complete(request);
+      },
+    };
+
+    await expect(runBoundedRevisionLoop(world)).resolves.toEqual({
+      delivered: [],
+      held: ["task-1"],
+    });
+    expect(
+      world.calls
+        .slice(callsBeforeRevision)
+        .some((call) => call.purpose === "work"),
+    ).toBe(false);
+    expect(
+      [...world.repository.steps.values()].some(
+        (step) => (step.round ?? 0) > 0,
+      ),
+    ).toBe(false);
+    expect(world.repository.tasks.get("task-1")?.status).toBe("canceled");
+  });
+
   it("creates the workspace once for a first-time engineer task", async () => {
     const world = buildWorld(["task-1"], {});
     const workspaces = new RecordingWorkspaceFactory();
