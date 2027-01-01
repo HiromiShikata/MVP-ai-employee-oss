@@ -850,7 +850,89 @@ class RecordingWorkspaceFactory implements TaskWorkspaceFactory {
   }
 }
 
+class MethodSnapshotWorkspaceFactory implements TaskWorkspaceFactory {
+  public readonly savedSnapshots: string[] = [];
+  private readonly inner: RecordingWorkspaceFactory;
+
+  public constructor(inner: RecordingWorkspaceFactory) {
+    this.inner = inner;
+  }
+
+  public async create(taskId: string): Promise<TaskWorkspace> {
+    return new MethodSnapshotWorkspace(
+      await this.inner.create(taskId),
+      this.savedSnapshots,
+    );
+  }
+
+  public async open(taskId: string): Promise<TaskWorkspace | null> {
+    const workspace = await this.inner.open(taskId);
+    return workspace === null
+      ? null
+      : new MethodSnapshotWorkspace(workspace, this.savedSnapshots);
+  }
+}
+
+class MethodSnapshotWorkspace implements TaskWorkspace {
+  public readonly directory: string;
+  private readonly inner: TaskWorkspace;
+  private readonly savedSnapshots: string[];
+
+  public constructor(inner: TaskWorkspace, savedSnapshots: string[]) {
+    this.directory = inner.directory;
+    this.inner = inner;
+    this.savedSnapshots = savedSnapshots;
+  }
+
+  public run(argv: readonly string[]) {
+    return this.inner.run(argv);
+  }
+
+  public readFile(relativePath: string) {
+    return this.inner.readFile(relativePath);
+  }
+
+  public writeFile(relativePath: string, content: string) {
+    return this.inner.writeFile(relativePath, content);
+  }
+
+  public remove() {
+    return this.inner.remove();
+  }
+
+  public readBaselineSnapshot() {
+    return this.inner.readBaselineSnapshot();
+  }
+
+  public saveBaselineSnapshot(snapshot: string) {
+    return this.inner.saveBaselineSnapshot(snapshot);
+  }
+
+  public readWorkspaceSnapshot() {
+    return this.inner.readWorkspaceSnapshot?.() ?? Promise.resolve(null);
+  }
+
+  public saveWorkspaceSnapshot(snapshot: string): Promise<void> {
+    this.savedSnapshots.push(snapshot);
+    return Promise.resolve();
+  }
+}
+
 describe("runEmployeeLoop engineer workspace", () => {
+  it("saves the work snapshot through a workspace whose methods rely on their own instance", async () => {
+    const world = buildWorld(["task-1"], {});
+    const workspaces = new RecordingWorkspaceFactory();
+    const methodWorkspaces = new MethodSnapshotWorkspaceFactory(workspaces);
+
+    const outcome = await runEmployeeLoop(
+      { ...world.dependencies, workspaces: methodWorkspaces },
+      { tenantId, employeeId },
+    );
+
+    expect(outcome.delivered).toEqual(["task-1"]);
+    expect(methodWorkspaces.savedSnapshots.length).toBeGreaterThan(0);
+  });
+
   it("creates the workspace once for a first-time engineer task", async () => {
     const world = buildWorld(["task-1"], {});
     const workspaces = new RecordingWorkspaceFactory();

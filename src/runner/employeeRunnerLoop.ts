@@ -896,15 +896,15 @@ async function readWorkspaceSnapshot(
 }
 
 async function saveWorkspaceSnapshot(workspace: TaskWorkspace): Promise<void> {
-  const save = (workspace as SnapshotWorkspace).saveWorkspaceSnapshot;
-  if (!save) return;
+  const snapshotWorkspace = workspace as SnapshotWorkspace;
+  if (!snapshotWorkspace.saveWorkspaceSnapshot) return;
   const snapshot = await workspace.run(WORKSPACE_FILES_SNAPSHOT_COMMAND);
   if (snapshot.exitCode !== 0) {
     throw new Error(
       `作業の場所のファイルを保存できません: ${snapshot.output.slice(-500)}`,
     );
   }
-  await save(snapshot.output);
+  await snapshotWorkspace.saveWorkspaceSnapshot(snapshot.output);
 }
 
 async function restoreWorkspaceSnapshot(
