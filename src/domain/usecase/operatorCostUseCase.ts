@@ -55,6 +55,7 @@ function causeTasksOf(usages: OperatorAiUsageRow[]): OperatorCostCauseTask[] {
       taskId: usage.taskId,
       taskTypeName: usage.taskTypeName,
       title: usage.consulted ? usage.taskTitle : null,
+      createdAt: usage.createdAt,
       costYen: (task?.costYen ?? 0) + usage.costYen,
     });
   }

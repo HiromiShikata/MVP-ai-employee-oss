@@ -17,6 +17,18 @@ export type OperatorAiUsageRow = {
   taskTypeName: string | null;
   taskTitle: string;
   consulted: boolean;
+  createdAt: string;
+  costYen: number;
+};
+
+export type OperatorTaskRow = {
+  taskId: string;
+  tenantName: string;
+  employeeName: string;
+  taskTypeName: string | null;
+  taskTitle: string | null;
+  consulted: boolean;
+  createdAt: string;
   costYen: number;
 };
 
@@ -29,6 +41,7 @@ export interface OperatorCostRepository {
     fromIso: string;
     toIso: string;
   }): Promise<OperatorAiUsageRow[]>;
+  findAiUsageTask(taskId: string): Promise<OperatorTaskRow | null>;
   updateActiveContractSalary(
     employeeId: string,
     monthlySalaryYen: number,

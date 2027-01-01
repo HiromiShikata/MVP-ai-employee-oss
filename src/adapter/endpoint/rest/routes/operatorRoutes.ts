@@ -22,6 +22,7 @@ import {
   operatorTaskTypeCreate,
   operatorTaskTypeUpdate,
 } from "../../../../domain/usecase/operatorOccupationUseCase";
+import { operatorTaskGet } from "../../../../domain/usecase/operatorTaskUseCase";
 import {
   tenantBenefitEmployeesFind,
   tenantBenefitFind,
@@ -228,6 +229,14 @@ export const operatorRoutes: OperatorRoute[] = [
       responseJson({
         ...(await operatorCostReport(dependencies, actor)),
       }),
+  ),
+  operatorRoute(
+    "GET",
+    /^\/api\/operator\/tasks\/([^/]+)$/,
+    async (context, actor) =>
+      responseJson(
+        await operatorTaskGet(context.dependencies, actor, parameter(context)),
+      ),
   ),
   operatorRoute(
     "PUT",
