@@ -32,6 +32,28 @@ Secrets used by the workflow, stored as GitHub repository secrets with these nam
 
 Runtime secrets are not stored in GitHub. Set them on the Worker of each environment with `npx wrangler secret put <NAME> --env <staging|production>`, for example `TWO_FACTOR_SECRET_KEY` (see Running locally for the list).
 
+## Cloud AI employee runner
+
+Each AI employee runs in its own Durable Object (`EmployeeRunner`). Each task runs in its own Cloudflare Containers instance (`TaskContainer`), which is started with `enableInternet: false` and receives no environment variables, so a command the AI runs cannot reach the internet or read a key (https://developers.cloudflare.com/containers/platform-details/outbound-traffic/). The Worker's every-minute cron wakes each employee that still has unfinished work.
+
+Cloud deployment needs the Workers Paid plan, because Containers are billed under it (https://developers.cloudflare.com/containers/pricing/). Set these before release. Values are never stored in the repository.
+
+- Variable `EMPLOYEE_AI_PROVIDER`: `openai` or `anthropic`. The `scripted` and `codex` providers work only when `ENVIRONMENT` is `local`.
+- Variable `RUNNER_PRICES_JSON`: the public prices of the models used.
+- Variable `RUNNER_PIPELINES_JSON`: the work procedure of each task type.
+- Secret `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, matching `EMPLOYEE_AI_PROVIDER`, with `wrangler secret put`.
+
+Local check of the runner, with `wrangler dev` and the local Docker container:
+
+```sh
+npm run db:migrate:local
+npm run build
+SEED_PASSWORD='<8 characters or more>' SEED_OWNER_EMAIL='<Owner email address>' SEED_SUPER_ADMIN_EMAIL='<SuperAdmin email address>' npm run seed:local
+SEED_PASSWORD='<the same password>' node scripts/employeeRunnerLocalCheck.ts
+```
+
+The check sends work to two employees, stops the server while both are inside a step, restarts it, and confirms that each task continues after a finished step, that one employee never runs two tasks at once, that the next task starts within one minute, and that the task container has no internet access and no key. It uses the `scripted` provider, which calls no paid API.
+
 ## Screens
 
 | Screen | URL | Required scope | Status |
