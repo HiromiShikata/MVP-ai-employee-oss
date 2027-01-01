@@ -3,14 +3,36 @@ import { employeeAiPricesFromJson } from "../adapter/ai/employeeAiPriceParser";
 import { OpenAiEmployeeAiModel } from "../adapter/ai/openAiEmployeeAiModel";
 import type { EmployeeAiModel } from "../domain/usecase/adapter-interface/employeeAiModel";
 
-export function employeeAiModelFromEnvironment(env: {
+type EmployeeAiModelEnvironment = {
   EMPLOYEE_AI_PROVIDER?: string;
   OPENAI_API_KEY?: string;
   OPENAI_BASE_URL?: string;
   ANTHROPIC_API_KEY?: string;
   ANTHROPIC_BASE_URL?: string;
   EMPLOYEE_AI_PRICES?: string;
-}): { model: EmployeeAiModel; modelName: "gpt-6-luna" | "claude-sonnet-5.6" } {
+};
+
+export function employeeAiModelFromEnvironment(
+  env: EmployeeAiModelEnvironment,
+): { model: EmployeeAiModel; modelName: "gpt-6-luna" | "claude-sonnet-5.6" } {
+  try {
+    return buildEmployeeAiModelFromEnvironment(env);
+  } catch (error) {
+    return {
+      model: {
+        complete: async () => {
+          throw error;
+        },
+      },
+      modelName: "gpt-6-luna",
+    };
+  }
+}
+
+function buildEmployeeAiModelFromEnvironment(env: EmployeeAiModelEnvironment): {
+  model: EmployeeAiModel;
+  modelName: "gpt-6-luna" | "claude-sonnet-5.6";
+} {
   const unavailable = {
     model: {
       complete: async () => {
