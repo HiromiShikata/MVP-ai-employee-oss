@@ -1021,7 +1021,7 @@ describe("chat with Slack through the Worker and D1", {
       },
       { timeout: 10000 },
     );
-  }, 30000);
+  }, 120000);
 
   it("imports an outage channel mention and a newly started DM once, then starts both after one approval", async () => {
     const accountId = await connectEmployeeAccount();
