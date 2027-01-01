@@ -146,6 +146,8 @@ function startServer(logPath: string): ChildProcess {
       `SCRIPTED_WORK_DELAY_MS:${SCRIPTED_WORK_DELAY_MS}`,
       "--var",
       `RUNNER_WATCHDOG_MS:${RUNNER_WATCHDOG_MS}`,
+      "--var",
+      "EMPLOYEE_RUNNER_WAKE_ENABLED:true",
       "--port",
       String(PORT),
     ],
