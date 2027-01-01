@@ -41,12 +41,12 @@ describe("notification preference D1 contract", { timeout: 60000 }, () => {
     });
   });
 
-  it("starts with both channels on, saves a choice, and rejects turning both off", async () => {
+  it("starts with the in-app channel only, saves a choice, and rejects turning both off", async () => {
     const cookie = await signIn(harness);
 
     const initial = await harness.request(path, { headers: { cookie } });
     expect(initial.status).toBe(200);
-    expect(await initial.json()).toEqual({ inApp: true, email: true });
+    expect(await initial.json()).toEqual({ inApp: true, email: false });
 
     const saved = await harness.request(path, {
       method: "PUT",

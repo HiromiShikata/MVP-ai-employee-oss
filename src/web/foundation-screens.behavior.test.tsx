@@ -573,7 +573,7 @@ describe("settings, profile, imports and roles", () => {
   it("saves the chosen notification channels from the profile", async () => {
     resourceData.set("/api/profile/notification-preference", {
       inApp: true,
-      email: true,
+      email: false,
     });
     apiRequestMock.mockResolvedValue(null);
     render(<ProfilePage actor={actor} onActorChange={() => undefined} />);
@@ -587,7 +587,7 @@ describe("settings, profile, imports and roles", () => {
       expect(apiRequestMock).toHaveBeenCalledWith(
         "PUT",
         "/api/profile/notification-preference",
-        { inApp: true, email: false },
+        { inApp: true, email: true },
       ),
     );
   });

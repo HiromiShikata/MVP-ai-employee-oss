@@ -30,3 +30,14 @@ export const EmailOnly: Story = {
     onSubmit: () => {},
   },
 };
+
+export const InAppOnly: Story = {
+  args: {
+    inApp: true,
+    email: false,
+    pending: false,
+    failure: null,
+    message: null,
+    onSubmit: () => {},
+  },
+};
