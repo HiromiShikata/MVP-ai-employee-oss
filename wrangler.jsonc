@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-01",
   "vars": {
     "APP_ORIGIN": "https://demo-ai-employee.example.test",
-    "CHAT_ENABLED": "false",
+    "CHAT_ENABLED": "false"
   },
   "assets": {
     "directory": "./dist/web",
