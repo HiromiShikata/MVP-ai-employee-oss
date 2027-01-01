@@ -121,6 +121,44 @@ export function findPlaceholderPaths(value: unknown, path: string): string[] {
   return [];
 }
 
+export function missingRunnerBindings(
+  block: Record<string, unknown>,
+): string[] {
+  const durableObjects = isRecord(block.durable_objects)
+    ? block.durable_objects.bindings
+    : undefined;
+  const bindings = Array.isArray(durableObjects) ? durableObjects : [];
+  const exported = isRecord(block.exports) ? block.exports : {};
+  const containers = Array.isArray(block.containers) ? block.containers : [];
+
+  const missing: string[] = [];
+  for (const [name, className] of [
+    ["EMPLOYEE_RUNNER", "EmployeeRunner"],
+    ["TASK_CONTAINER", "TaskContainer"],
+  ] as const) {
+    const declared = bindings.some(
+      (binding) =>
+        isRecord(binding) &&
+        binding.name === name &&
+        binding.class_name === className,
+    );
+    if (!declared) {
+      missing.push(`durable_objects.bindings ${name}`);
+    }
+    if (!isRecord(exported[className])) {
+      missing.push(`exports.${className}`);
+    }
+  }
+  const containerDeclared = containers.some(
+    (container) =>
+      isRecord(container) && container.class_name === "TaskContainer",
+  );
+  if (!containerDeclared) {
+    missing.push("containers TaskContainer");
+  }
+  return missing;
+}
+
 export function planDeploy(input: {
   environmentValue: string | undefined;
   config: unknown;
@@ -167,6 +205,13 @@ export function planDeploy(input: {
     return {
       ok: false,
       reason: `Cloudflare resources are not provisioned yet; still placeholder at: ${placeholders.join(", ")}`,
+    };
+  }
+  const missingBindings = missingRunnerBindings(block);
+  if (missingBindings.length > 0) {
+    return {
+      ok: false,
+      reason: `env.${environment} lacks the employee runner bindings: ${missingBindings.join(", ")}`,
     };
   }
 
