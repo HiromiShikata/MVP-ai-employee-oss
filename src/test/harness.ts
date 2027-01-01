@@ -64,23 +64,47 @@ async function applyMigrations(database: D1Database): Promise<void> {
   await runAsBatch(database, await readMigrationStatements());
 }
 
+async function findNonEmptyTableIndexes(
+  database: D1Database,
+  quotedNames: string[],
+): Promise<Set<number>> {
+  if (quotedNames.length === 0) return new Set();
+  const columns = quotedNames.map(
+    (quoted, index) => `EXISTS (SELECT 1 FROM ${quoted}) AS table_${index}`,
+  );
+  const row = await database
+    .prepare(`SELECT ${columns.join(", ")}`)
+    .first<Record<string, number>>();
+  if (row === null) throw new Error("reset probe returned no row");
+  const nonEmpty = new Set<number>();
+  quotedNames.forEach((_, index) => {
+    if (row[`table_${index}`] === 1) nonEmpty.add(index);
+  });
+  return nonEmpty;
+}
+
 async function resetDatabase(database: D1Database): Promise<void> {
   const tables = await database
     .prepare(
       "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name != 'permission_scopes' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY rowid DESC",
     )
     .all<{ name: string; sql: string | null }>();
-  const statements = tables.results.flatMap((table) => {
-    const quoted = `"${table.name.replaceAll('"', '""')}"`;
-    const deleteRows = database.prepare(`DELETE FROM ${quoted}`);
-    return table.sql?.includes("USING fts5")
-      ? [
-          deleteRows,
-          database.prepare(
-            `INSERT INTO ${quoted}(${quoted}) VALUES('optimize')`,
-          ),
-        ]
-      : [deleteRows];
+  const quotedNames = tables.results.map(
+    (table) => `"${table.name.replaceAll('"', '""')}"`,
+  );
+  const nonEmptyTables = await findNonEmptyTableIndexes(database, quotedNames);
+  const statements = tables.results.flatMap((table, index) => {
+    const quoted = quotedNames[index];
+    const isFullTextIndex = table.sql?.includes("USING fts5") ?? false;
+    if (!isFullTextIndex) {
+      return nonEmptyTables.has(index)
+        ? [database.prepare(`DELETE FROM ${quoted}`)]
+        : [];
+    }
+    return [
+      database.prepare(`DELETE FROM ${quoted}`),
+      database.prepare(`INSERT INTO ${quoted}(${quoted}) VALUES('optimize')`),
+    ];
   });
   if (statements.length > 0) {
     await database.batch(statements);
@@ -144,23 +168,40 @@ export async function createTestHarness(): Promise<TestHarness> {
   return { ...shared };
 }
 
-export async function insertUser(
+const passwordHashes = new Map<string, Promise<string>>();
+
+function hashOnce(password: string): Promise<string> {
+  let passwordHash = passwordHashes.get(password);
+  if (passwordHash === undefined) {
+    passwordHash = hashPassword(password);
+    passwordHashes.set(password, passwordHash);
+  }
+  return passwordHash;
+}
+
+export async function warmPasswordHash(password: string): Promise<void> {
+  await hashOnce(password);
+}
+
+export type UserInsertValues = {
+  id: string;
+  tenantId: string | null;
+  email: string;
+  name: string;
+  password?: string;
+  passwordHash?: string;
+  status?: string;
+  isSuperAdmin?: number;
+};
+
+export async function userInsertStatement(
   database: D1Database,
-  values: {
-    id: string;
-    tenantId: string | null;
-    email: string;
-    name: string;
-    password?: string;
-    passwordHash?: string;
-    status?: string;
-    isSuperAdmin?: number;
-  },
-): Promise<void> {
+  values: UserInsertValues,
+): Promise<D1PreparedStatement> {
   const passwordHash =
     values.passwordHash ??
-    (values.password ? await hashPassword(values.password) : null);
-  await database
+    (values.password ? await hashOnce(values.password) : null);
+  return database
     .prepare(
       "INSERT INTO users (id, tenant_id, email, name, password_hash, status, is_super_admin, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
@@ -173,8 +214,26 @@ export async function insertUser(
       values.status ?? "active",
       values.isSuperAdmin ?? 0,
       new Date().toISOString(),
+    );
+}
+
+export async function insertUser(
+  database: D1Database,
+  values: UserInsertValues,
+): Promise<void> {
+  await (await userInsertStatement(database, values)).run();
+}
+
+export function tenantInsertStatement(
+  database: D1Database,
+  id: string,
+  name = "Test tenant",
+): D1PreparedStatement {
+  return database
+    .prepare(
+      "INSERT INTO tenants (id, name, status, created_at) VALUES (?, ?, 'active', ?)",
     )
-    .run();
+    .bind(id, name, new Date().toISOString());
 }
 
 export async function insertTenant(
@@ -182,19 +241,14 @@ export async function insertTenant(
   id: string,
   name = "Test tenant",
 ): Promise<void> {
-  await database
-    .prepare(
-      "INSERT INTO tenants (id, name, status, created_at) VALUES (?, ?, 'active', ?)",
-    )
-    .bind(id, name, new Date().toISOString())
-    .run();
+  await tenantInsertStatement(database, id, name).run();
 }
 
-export async function insertRole(
+export function roleInsertStatement(
   database: D1Database,
   values: { id: string; tenantId: string; name: string; fixed?: number },
-): Promise<void> {
-  await database
+): D1PreparedStatement {
+  return database
     .prepare(
       "INSERT INTO roles (id, tenant_id, name, fixed, created_at) VALUES (?, ?, ?, ?, ?)",
     )
@@ -204,8 +258,31 @@ export async function insertRole(
       values.name,
       values.fixed ?? 0,
       new Date().toISOString(),
+    );
+}
+
+export async function insertRole(
+  database: D1Database,
+  values: { id: string; tenantId: string; name: string; fixed?: number },
+): Promise<void> {
+  await roleInsertStatement(database, values).run();
+}
+
+export function userRoleInsertStatement(
+  database: D1Database,
+  values: { userId: string; tenantId: string; roleId: string },
+): D1PreparedStatement {
+  return database
+    .prepare(
+      "INSERT INTO user_roles (id, tenant_id, user_id, role_id, assigned_at) VALUES (?, ?, ?, ?, ?)",
     )
-    .run();
+    .bind(
+      crypto.randomUUID(),
+      values.tenantId,
+      values.userId,
+      values.roleId,
+      new Date().toISOString(),
+    );
 }
 
 export async function assignRole(
@@ -218,18 +295,27 @@ export async function assignRole(
     .bind(roleId)
     .first<{ tenant_id: string }>();
   if (!role) throw new Error(`Unknown role: ${roleId}`);
-  await database
+  await userRoleInsertStatement(database, {
+    userId,
+    tenantId: role.tenant_id,
+    roleId,
+  }).run();
+}
+
+export function roleScopeInsertStatement(
+  database: D1Database,
+  values: { roleId: string; tenantId: string; permissionCode: string },
+): D1PreparedStatement {
+  return database
     .prepare(
-      "INSERT INTO user_roles (id, tenant_id, user_id, role_id, assigned_at) VALUES (?, ?, ?, ?, ?)",
+      "INSERT INTO role_permission_scopes (id, tenant_id, role_id, permission_code) VALUES (?, ?, ?, ?)",
     )
     .bind(
       crypto.randomUUID(),
-      role.tenant_id,
-      userId,
-      roleId,
-      new Date().toISOString(),
-    )
-    .run();
+      values.tenantId,
+      values.roleId,
+      values.permissionCode,
+    );
 }
 
 export async function grantScope(
@@ -242,12 +328,11 @@ export async function grantScope(
     .bind(roleId)
     .first<{ tenant_id: string }>();
   if (!role) throw new Error(`Unknown role: ${roleId}`);
-  await database
-    .prepare(
-      "INSERT INTO role_permission_scopes (id, tenant_id, role_id, permission_code) VALUES (?, ?, ?, ?)",
-    )
-    .bind(crypto.randomUUID(), role.tenant_id, roleId, permissionCode)
-    .run();
+  await roleScopeInsertStatement(database, {
+    roleId,
+    tenantId: role.tenant_id,
+    permissionCode,
+  }).run();
 }
 
 export function sha256(value: string): string {
