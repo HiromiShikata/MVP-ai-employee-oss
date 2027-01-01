@@ -14,6 +14,7 @@ export type { Role } from "../../../domain/entity/role";
 export type { TenantSummary } from "../../../domain/entity/tenant";
 export type { UserStatus, UserSummary } from "../../../domain/entity/user";
 export type { UserNotification } from "../../../domain/entity/userNotification";
+export type { UserNotificationPreference } from "../../../domain/entity/userNotificationPreference";
 
 export type RowError = { line: number; message: string };
 

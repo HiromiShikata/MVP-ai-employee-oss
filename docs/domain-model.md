@@ -158,7 +158,7 @@ erDiagram
 - UserOrganization: 人が働く部署と、そこでの役職。複数を持てる
 - UserViewableOrganization: 働く部署とは別に、仕事を見られる部署
 - UserInvitation: ログインする人への招待 1 件
-- UserNotification: 人への知らせ 1 件。開くと読んだ印が付く
+- UserNotification: 人への知らせ 1 件。開くと読んだ印が付く。届ける先は User の知らせの受け方（画面の知らせとメール。初めは両方で、両方を外すことはできない）だけに従う
 
 #### AI社員
 

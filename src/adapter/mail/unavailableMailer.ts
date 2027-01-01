@@ -14,6 +14,10 @@ export class UnavailableMailer implements Mailer, OperatorNoticeMailer {
     throw new Error("mail delivery is not configured");
   }
 
+  async sendUserNotification(): Promise<void> {
+    throw new Error("mail delivery is not configured");
+  }
+
   async sendOperatorNotice(): Promise<void> {
     throw new Error("mail delivery is not configured");
   }
