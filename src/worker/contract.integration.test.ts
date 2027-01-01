@@ -210,12 +210,12 @@ describe("Unit A HTTP contract", () => {
   beforeAll(async () => {
     harness = await createTestHarness();
     passwordHash = await hashPassword(password);
-  }, 120000);
+  }, 60000);
 
   beforeEach(async () => {
     await harness.reset();
     await seedTenant(harness, passwordHash);
-  }, 120000);
+  }, 60000);
 
   afterAll(async () => {
     await harness.close();

@@ -118,7 +118,7 @@ describe("customer-facing task result passed-only contract", {
         "INSERT INTO task_result_reviews (id, tenant_id, task_result_id, reviewer, status) VALUES (?, ?, ?, ?, ?)",
       ).bind("review-v2", "tenant-a", "result-v2", "Reviewer A", "failed"),
     ]);
-  }, 60000);
+  });
 
   it("returns the newest passed result from task progress", async () => {
     const cookie = await login(harness);
