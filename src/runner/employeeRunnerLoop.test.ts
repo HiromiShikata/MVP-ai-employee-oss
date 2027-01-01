@@ -901,7 +901,7 @@ describe("runEmployeeLoop engineer workspace", () => {
     expect(workspaces.createdFor).toEqual([]);
   });
 
-  it("restarts every completed work step when the workspace is lost before checks pass", async () => {
+  it("does not rerun a completed work step when the workspace is lost before checks pass", async () => {
     const world = buildWorld(["task-1"], {});
     const claimed = await claimNextTask(
       {
@@ -966,9 +966,9 @@ describe("runEmployeeLoop engineer workspace", () => {
     );
 
     expect(outcome).toEqual({ delivered: ["task-1"], held: [] });
-    expect(world.calls.map((call) => call.purpose)).toEqual(["work", "review"]);
+    expect(world.calls.map((call) => call.purpose)).toEqual(["review"]);
     expect(world.calls.filter((call) => call.purpose === "work")).toHaveLength(
-      1,
+      0,
     );
   });
 

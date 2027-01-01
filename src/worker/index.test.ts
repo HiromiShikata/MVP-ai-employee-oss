@@ -1,6 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { type Env, handleRequest } from "@/worker/index";
+const runEmployeeRunnerSweep = vi.hoisted(() => vi.fn());
+
+vi.mock("@/adapter/cloudflare/runnerRuntime", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/adapter/cloudflare/runnerRuntime")
+  >("@/adapter/cloudflare/runnerRuntime");
+  return { ...actual, runEmployeeRunnerSweep };
+});
+
+import worker, {
+  EMPLOYEE_RUNNER_SWEEP_CRON,
+  type Env,
+  handleRequest,
+} from "@/worker/index";
 
 function fakeEnv(assetBody: string): Env {
   return {
@@ -104,4 +117,41 @@ describe("handleRequest", () => {
     expect(response.status).toBe(401);
     expect(response.headers.get("x-error-report-id")).toBeNull();
   });
+});
+
+describe("employee runner sweep schedule", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each([
+    { wakeEnabled: "true", shouldRun: true },
+    { wakeEnabled: "false", shouldRun: false },
+    { wakeEnabled: undefined, shouldRun: false },
+  ])(
+    "runs the sweep only when EMPLOYEE_RUNNER_WAKE_ENABLED is $wakeEnabled",
+    async ({ wakeEnabled, shouldRun }) => {
+      const env = {
+        ...fakeEnv("asset"),
+        EMPLOYEE_RUNNER: {} as DurableObjectNamespace,
+        ...(wakeEnabled === undefined
+          ? {}
+          : { EMPLOYEE_RUNNER_WAKE_ENABLED: wakeEnabled }),
+      } as Env;
+
+      await worker.scheduled(
+        { cron: EMPLOYEE_RUNNER_SWEEP_CRON } as ScheduledController,
+        env,
+      );
+
+      if (shouldRun) {
+        expect(runEmployeeRunnerSweep).toHaveBeenCalledWith({
+          ...env,
+          EMPLOYEE_RUNNER: env.EMPLOYEE_RUNNER,
+        });
+      } else {
+        expect(runEmployeeRunnerSweep).not.toHaveBeenCalled();
+      }
+    },
+  );
 });
