@@ -1,12 +1,13 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
-  assignRole,
   createTestHarness,
-  grantScope,
-  insertRole,
-  insertTenant,
-  insertUser,
+  roleInsertStatement,
+  roleScopeInsertStatement,
   type TestHarness,
+  tenantInsertStatement,
+  userInsertStatement,
+  userRoleInsertStatement,
+  warmPasswordHash,
 } from "@/test/harness";
 
 const password = "employee-test-password";
@@ -24,55 +25,77 @@ describe("employee roster HTTP contract", { timeout: 60000 }, () => {
   let harness: TestHarness;
   beforeAll(async () => {
     harness = await createTestHarness();
+    await warmPasswordHash(password);
   }, 60000);
   beforeEach(async () => {
     await harness.reset();
-    await insertTenant(harness.env.DB, "tenant-a", "Tenant A");
-    await insertTenant(harness.env.DB, "tenant-b", "Tenant B");
-    await insertUser(harness.env.DB, {
+    const database = harness.env.DB;
+    const ownerUser = await userInsertStatement(database, {
       id: "owner",
       tenantId: "tenant-a",
       email: "owner@example.test",
       name: "Owner",
       password,
     });
-    await insertRole(harness.env.DB, {
-      id: "role-owner",
-      tenantId: "tenant-a",
-      name: "Owner",
-      fixed: 1,
-    });
-    await assignRole(harness.env.DB, "owner", "role-owner");
-    await insertRole(harness.env.DB, {
-      id: "role-manager",
-      tenantId: "tenant-a",
-      name: "Manager",
-    });
-    await insertUser(harness.env.DB, {
+    const managerUser = await userInsertStatement(database, {
       id: "manager",
       tenantId: "tenant-a",
       email: "manager@example.test",
       name: "Manager",
       password,
     });
-    await assignRole(harness.env.DB, "manager", "role-manager");
-    await grantScope(harness.env.DB, "role-manager", "task_view");
-    await grantScope(harness.env.DB, "role-manager", "employee_management");
-    await harness.env.DB.prepare(
-      "INSERT INTO organizations (id, tenant_id, name, code, parent_organization_id) VALUES (?, ?, ?, ?, ?)",
-    )
-      .bind("org-a", "tenant-a", "A", "a", null)
-      .run();
-    await harness.env.DB.prepare(
-      "INSERT INTO organizations (id, tenant_id, name, code, parent_organization_id) VALUES (?, ?, ?, ?, ?)",
-    )
-      .bind("org-b", "tenant-b", "B", "b", null)
-      .run();
-    await harness.env.DB.prepare(
-      "INSERT INTO occupations (id, name, monthly_salary_yen, created_at) VALUES (?, ?, ?, ?)",
-    )
-      .bind("occupation-a", "Analyst", 140000, new Date().toISOString())
-      .run();
+    await database.batch([
+      tenantInsertStatement(database, "tenant-a", "Tenant A"),
+      tenantInsertStatement(database, "tenant-b", "Tenant B"),
+      ownerUser,
+      roleInsertStatement(database, {
+        id: "role-owner",
+        tenantId: "tenant-a",
+        name: "Owner",
+        fixed: 1,
+      }),
+      userRoleInsertStatement(database, {
+        userId: "owner",
+        tenantId: "tenant-a",
+        roleId: "role-owner",
+      }),
+      roleInsertStatement(database, {
+        id: "role-manager",
+        tenantId: "tenant-a",
+        name: "Manager",
+      }),
+      managerUser,
+      userRoleInsertStatement(database, {
+        userId: "manager",
+        tenantId: "tenant-a",
+        roleId: "role-manager",
+      }),
+      roleScopeInsertStatement(database, {
+        roleId: "role-manager",
+        tenantId: "tenant-a",
+        permissionCode: "task_view",
+      }),
+      roleScopeInsertStatement(database, {
+        roleId: "role-manager",
+        tenantId: "tenant-a",
+        permissionCode: "employee_management",
+      }),
+      database
+        .prepare(
+          "INSERT INTO organizations (id, tenant_id, name, code, parent_organization_id) VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind("org-a", "tenant-a", "A", "a", null),
+      database
+        .prepare(
+          "INSERT INTO organizations (id, tenant_id, name, code, parent_organization_id) VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind("org-b", "tenant-b", "B", "b", null),
+      database
+        .prepare(
+          "INSERT INTO occupations (id, name, monthly_salary_yen, created_at) VALUES (?, ?, ?, ?)",
+        )
+        .bind("occupation-a", "Analyst", 140000, new Date().toISOString()),
+    ]);
   });
 
   it("supports authenticated list, hire, instruction versioning, photo, contracts and month-end end", async () => {

@@ -1,12 +1,13 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
-  assignRole,
   createTestHarness,
-  insertRole,
-  insertTenant,
-  insertUser,
+  roleInsertStatement,
   type TestHarness,
+  tenantInsertStatement,
+  userInsertStatement,
+  userRoleInsertStatement,
+  warmPasswordHash,
 } from "@/test/harness";
 
 const password = "employee-test-password";
@@ -28,27 +29,33 @@ describe("customer-facing task result passed-only contract", {
 
   beforeAll(async () => {
     harness = await createTestHarness();
+    await warmPasswordHash(password);
   }, 60000);
 
   beforeEach(async () => {
     await harness.reset();
     const now = new Date().toISOString();
-    await insertTenant(harness.env.DB, "tenant-a", "Tenant A");
-    await insertUser(harness.env.DB, {
+    const ownerUser = await userInsertStatement(harness.env.DB, {
       id: "owner",
       tenantId: "tenant-a",
       email: "owner@example.test",
       name: "Owner",
       password,
     });
-    await insertRole(harness.env.DB, {
-      id: "owner-role",
-      tenantId: "tenant-a",
-      name: "Owner",
-      fixed: 1,
-    });
-    await assignRole(harness.env.DB, "owner", "owner-role");
     await harness.env.DB.batch([
+      tenantInsertStatement(harness.env.DB, "tenant-a", "Tenant A"),
+      ownerUser,
+      roleInsertStatement(harness.env.DB, {
+        id: "owner-role",
+        tenantId: "tenant-a",
+        name: "Owner",
+        fixed: 1,
+      }),
+      userRoleInsertStatement(harness.env.DB, {
+        userId: "owner",
+        tenantId: "tenant-a",
+        roleId: "owner-role",
+      }),
       harness.env.DB.prepare(
         "INSERT INTO occupations (id, name, monthly_salary_yen, created_at) VALUES (?, ?, ?, ?)",
       ).bind("occupation-a", "Analyst", 140000, now),
