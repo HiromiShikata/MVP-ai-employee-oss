@@ -1,5 +1,6 @@
 import type { EmployeeAiModelName } from "@/domain/entity/employeeAiModel";
 import type { EmployeeAiModel } from "@/domain/usecase/adapter-interface/employeeAiModel";
+import { employeeRunnerSweep } from "@/domain/usecase/employeeRunnerSweepUseCase";
 import type { EmployeeRunnerWaker } from "@/domain/usecase/taskDependencies";
 import type { TaskRunnerDependencies } from "@/domain/usecase/taskRunnerUseCase";
 import { employeeAiModelsFromEnvironment } from "../../runner/employeeAiModelsFromEnvironment";
@@ -74,6 +75,21 @@ export function employeeAiModelsOf(
 
 export function taskPipelinesOf(env: RunnerVariables): TaskPipeline[] {
   return taskPipelinesOfJson(env.RUNNER_PIPELINES_JSON ?? "[]");
+}
+
+export async function runEmployeeRunnerSweep(
+  env: RunnerVariables & {
+    EMPLOYEE_RUNNER: DurableObjectNamespace<EmployeeRunner>;
+  },
+): Promise<void> {
+  try {
+    await employeeRunnerSweep({
+      unfinishedWork: new D1TaskRunnerRepository(env.DB),
+      waker: employeeRunnerWakerOf(env),
+    });
+  } catch (error) {
+    await reportUnhandledError(env, "AI社員の定期の起こし", error);
+  }
 }
 
 export function employeeRunnerWakerOf(

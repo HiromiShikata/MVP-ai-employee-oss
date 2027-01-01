@@ -1,5 +1,8 @@
 import type { EmployeeRunner } from "../adapter/cloudflare/employeeRunner";
-import { employeeRunnerWakerOf } from "../adapter/cloudflare/runnerRuntime";
+import {
+  employeeRunnerWakerOf,
+  runEmployeeRunnerSweep,
+} from "../adapter/cloudflare/runnerRuntime";
 import type { TaskContainer } from "../adapter/cloudflare/taskContainer";
 import { responseError, responseJson } from "../adapter/endpoint/rest/response";
 import { routePatternOf, routeRequest } from "../adapter/endpoint/rest/router";
@@ -128,6 +131,9 @@ export function dependenciesOf(env: Env, origin: string): Dependencies {
 }
 
 const RETIRED_EMPLOYEE_WORK_DELETE_CRON = "0 15 * * *";
+// Wakes the runner of every employee that still has unfinished work, so a
+// task returned to waiting by an answer is picked up within one minute.
+export const EMPLOYEE_RUNNER_SWEEP_CRON = "* * * * *";
 
 async function retiredEmployeeWorkDelete(env: Env): Promise<void> {
   try {
@@ -216,6 +222,15 @@ export default {
     return handleRequest(request, env);
   },
   async scheduled(controller: ScheduledController, env: Env): Promise<void> {
+    if (controller.cron === EMPLOYEE_RUNNER_SWEEP_CRON) {
+      if (env.EMPLOYEE_RUNNER !== undefined) {
+        await runEmployeeRunnerSweep({
+          ...env,
+          EMPLOYEE_RUNNER: env.EMPLOYEE_RUNNER,
+        });
+      }
+      return;
+    }
     if (controller.cron === RETIRED_EMPLOYEE_WORK_DELETE_CRON) {
       await retiredEmployeeWorkDelete(env);
       return;

@@ -38,6 +38,7 @@ import type {
   TaskRunnerRepository,
   TaskRunnerTenantBudget,
 } from "../../../domain/usecase/adapter-interface/repository/taskRunnerRepository";
+import type { EmployeeWithUnfinishedWork } from "../../../domain/usecase/employeeRunnerSweepUseCase";
 
 type TaskRow = {
   id: string;
@@ -182,6 +183,17 @@ export class D1TaskRunnerRepository implements TaskRunnerRepository {
       .bind(tenantId, employeeId)
       .first<{ aiModel: OperatorSelectableAiModelName | null }>();
     return employee?.aiModel ?? null;
+  }
+
+  public async listEmployeesWithUnfinishedWork(): Promise<
+    EmployeeWithUnfinishedWork[]
+  > {
+    const result = await this.database
+      .prepare(
+        "SELECT DISTINCT tenant_id AS tenantId, employee_id AS employeeId FROM tasks WHERE status IN ('waiting', 'working') ORDER BY tenant_id, employee_id",
+      )
+      .all<EmployeeWithUnfinishedWork>();
+    return result.results;
   }
 
   public async findWorkingTask(

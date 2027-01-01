@@ -24,6 +24,13 @@ const WATCHDOG_MS_DEFAULT = 120_000;
 const WAKE_REQUESTED_KEY = "wakeRequested";
 const SCRIPTED_WORK_DELAY_MS_DEFAULT = 0;
 const SCRIPTED_OUTPUT_PATH = "scripted-output.txt";
+// Runs inside the task container: records whether the container can reach an
+// outside address and whether an AI key is visible to it. The local check
+// requires "blocked" and "no-keys" before a task is delivered.
+const SCRIPTED_PROBE_SCRIPT = [
+  "node -e \"fetch('https://example.com/').then(() => process.exit(0), () => process.exit(1))\" && echo reachable > network-probe.txt || echo blocked > network-probe.txt",
+  'if [ -z "$OPENAI_API_KEY$ANTHROPIC_API_KEY" ]; then echo no-keys > keys-probe.txt; else echo keys-visible > keys-probe.txt; fi',
+].join("; ");
 const SCRIPTED_PLAN_REPLY = JSON.stringify({
   ambiguous: false,
   decisionNeeded: null,
@@ -110,10 +117,9 @@ export class EmployeeRunner extends DurableObject<RunnerBindings> {
         throw new Error("作業中の仕事がありません");
       }
       await sleep(scriptedWorkDelayMsOf(this.env));
-      await this.env.TASK_CONTAINER.getByName(taskId).writeFile(
-        SCRIPTED_OUTPUT_PATH,
-        `written for ${taskId}`,
-      );
+      const workspace = this.env.TASK_CONTAINER.getByName(taskId);
+      await workspace.writeFile(SCRIPTED_OUTPUT_PATH, `written for ${taskId}`);
+      await workspace.exec(["sh", "-c", SCRIPTED_PROBE_SCRIPT]);
       return `wrote ${SCRIPTED_OUTPUT_PATH}`;
     }, 0);
     return {

@@ -12,7 +12,7 @@ import { DatabaseSync } from "node:sqlite";
 
 const ROOT = join(import.meta.dirname, "..");
 const CONFIG_PATH = "wrangler.local.jsonc";
-const PORT = 8787;
+const PORT = 8811;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 const TENANT_ID = "seed-tenant-demo-tenant";
 const ORGANIZATION_ID = "seed-development";
@@ -23,6 +23,7 @@ const OWNER_EMAIL = "owner@example.test";
 const SCRIPTED_WORK_DELAY_MS = 10000;
 const RUNNER_WATCHDOG_MS = 4000;
 const WAIT_LIMIT_MS = 300_000;
+const NEXT_TASK_LIMIT_MS = 60_000;
 const SERVER_READY_LIMIT_MS = 600_000;
 const POLL_INTERVAL_MS = 1000;
 const FAST_POLL_INTERVAL_MS = 100;
@@ -146,6 +147,8 @@ function startServer(logPath: string): ChildProcess {
       CONFIG_PATH,
       "--var",
       "ENVIRONMENT:local",
+      "--var",
+      `APP_ORIGIN:http://localhost:${PORT}`,
       "--var",
       `SCRIPTED_WORK_DELAY_MS:${SCRIPTED_WORK_DELAY_MS}`,
       "--var",
@@ -311,6 +314,7 @@ function intervalsOverlap(left: StepRun, right: StepRun, now: number): boolean {
 
 function runChecks(input: {
   taskIds: string[];
+  sameEmployeeTaskIds: [string, string];
   runningStepsBeforeKill: RunningStep[];
   finishedRunsBeforeKill: StepRun[];
   stepCountsBeforeKill: Map<string, number>;
@@ -318,10 +322,19 @@ function runChecks(input: {
   statuses: string[];
 }): Check[] {
   const { taskIds, runningStepsBeforeKill, finishedRunsBeforeKill } = input;
-  const runsAfter = stepRunsOf(taskIds);
-  const runsAfterById = new Map(runsAfter.map((run) => [run.runId, run]));
+  const allTaskIds = [...taskIds, input.sameEmployeeTaskIds[1]];
+  const rawRunsAfter = stepRunsOf(allTaskIds);
+  const runsAfterById = new Map(rawRunsAfter.map((run) => [run.runId, run]));
   const killedAtMs = Date.parse(input.killedAt);
-  const stepCountsAfter = stepCountsOf(taskIds);
+  // A step run that started before the kill and never recorded an end was cut
+  // off by the kill, so it is closed at the kill time for the timing checks.
+  const runsAfter: StepRun[] = rawRunsAfter.map((run) => ({
+    ...run,
+    endedAt:
+      run.endedAt ??
+      (Date.parse(run.startedAt) < killedAtMs ? input.killedAt : null),
+  }));
+  const stepCountsAfter = stepCountsOf(allTaskIds);
   const now = Date.now();
 
   const concurrentBeforeKill = taskIds.every((taskId) =>
@@ -342,15 +355,30 @@ function runChecks(input: {
       (stepCountsAfter.get(taskId) ?? 0) ===
       (input.stepCountsBeforeKill.get(taskId) ?? 0),
   );
-  const resumedAfterRestart = taskIds.every((taskId) =>
+  const resumedAfterRestart = allTaskIds.every((taskId) =>
     runsAfter.some(
       (run) => run.taskId === taskId && Date.parse(run.startedAt) > killedAtMs,
     ),
   );
 
+  const [firstTaskId, followUpTaskId] = input.sameEmployeeTaskIds;
+  const firstRuns = runsAfter.filter((run) => run.taskId === firstTaskId);
+  const followUpRuns = runsAfter.filter((run) => run.taskId === followUpTaskId);
+  const firstFinished = firstRuns.every((run) => run.endedAt !== null);
+  const firstEndMs = Math.max(
+    ...firstRuns.map((run) => Date.parse(run.endedAt ?? run.startedAt)),
+  );
+  const followUpStartMs = Math.min(
+    ...followUpRuns.map((run) => Date.parse(run.startedAt)),
+  );
+  const gapMs = followUpStartMs - firstEndMs;
+  const sameEmployeeOverlap = firstRuns.some((left) =>
+    followUpRuns.some((right) => intervalsOverlap(left, right, now)),
+  );
+
   return [
     {
-      name: "ask to delivered for both employees",
+      name: "ask to delivered for every task",
       passed: input.statuses.every((status) => status === DELIVERED_STATUS),
       detail: `statuses=${input.statuses.join(",")}`,
     },
@@ -375,6 +403,20 @@ function runChecks(input: {
       detail: `killedAt=${input.killedAt}`,
     },
     {
+      name: "the two tasks of one employee never ran at the same time",
+      passed: followUpRuns.length > 0 && !sameEmployeeOverlap,
+      detail: `firstRuns=${firstRuns.length} followUpRuns=${followUpRuns.length}`,
+    },
+    {
+      name: "the next task of one employee started within one minute of the previous end",
+      passed:
+        firstFinished &&
+        followUpRuns.length > 0 &&
+        gapMs >= 0 &&
+        gapMs <= NEXT_TASK_LIMIT_MS,
+      detail: `gapMs=${gapMs} limitMs=${NEXT_TASK_LIMIT_MS}`,
+    },
+    {
       name: "work of the two employees overlapped in time",
       passed: overlapping,
       detail: `stepRuns=${runsAfter.length}`,
@@ -391,16 +433,27 @@ async function main(): Promise<void> {
     ensureSecondEmployee();
     await waitForServer(password);
     let cookie = await login(password);
+    const firstEmployeeTaskId = await createTask(
+      cookie,
+      FIRST_EMPLOYEE_ID,
+      "Sort the first list",
+    );
     const taskIds = [
-      await createTask(cookie, FIRST_EMPLOYEE_ID, "Sort the first list"),
+      firstEmployeeTaskId,
       await createTask(cookie, SECOND_EMPLOYEE_ID, "Sort the second list"),
     ];
+    const followUpTaskId = await createTask(
+      cookie,
+      FIRST_EMPLOYEE_ID,
+      "Sort the first list again",
+    );
+    const allTaskIds = [...taskIds, followUpTaskId];
 
     const runningStepsBeforeKill = await waitForRunningStepOfBothTasks(taskIds);
-    const finishedRunsBeforeKill = stepRunsOf(taskIds).filter(
+    const finishedRunsBeforeKill = stepRunsOf(allTaskIds).filter(
       (run) => run.endedAt !== null,
     );
-    const stepCountsBeforeKill = stepCountsOf(taskIds);
+    const stepCountsBeforeKill = stepCountsOf(allTaskIds);
     const killedAt = new Date().toISOString();
     stopServer(server);
     await sleep(2000);
@@ -409,12 +462,13 @@ async function main(): Promise<void> {
     await waitForServer(password);
     cookie = await login(password);
     const statuses: string[] = [];
-    for (const taskId of taskIds) {
+    for (const taskId of allTaskIds) {
       statuses.push(await waitForDelivered(cookie, taskId));
     }
 
     const checks = runChecks({
       taskIds,
+      sameEmployeeTaskIds: [firstEmployeeTaskId, followUpTaskId],
       runningStepsBeforeKill,
       finishedRunsBeforeKill,
       stepCountsBeforeKill,

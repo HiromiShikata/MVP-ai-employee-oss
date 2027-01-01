@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import type { TaskWorkspaceCommandResult } from "@/domain/usecase/adapter-interface/taskWorkspace";
 import { CONTAINER_EXEC_PORT } from "../workspace/containerExecProtocol";
 import type { RunnerBindings } from "./runnerRuntime";
+import { TASK_CONTAINER_START_OPTIONS } from "./taskContainerStartOptions";
 
 const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
 const READY_ATTEMPTS = 60;
@@ -66,7 +67,7 @@ export class TaskContainer extends DurableObject<RunnerBindings> {
       if (image === undefined) {
         throw new Error("コンテナのイメージ base がありません");
       }
-      container.start({ image, enableInternet: false, instance: "basic" });
+      container.start({ image, ...TASK_CONTAINER_START_OPTIONS });
       await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
     }
     await this.waitUntilReady();
