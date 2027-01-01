@@ -9,7 +9,10 @@ import { hashPassword } from "../password";
 import type { UserInvitationDetail } from "./adapter-interface/repository/userInvitationRepository";
 import type { Dependencies } from "./dependencies";
 import { type SessionIssued, sessionIssue } from "./sessionUseCase";
-import { userNotificationDeliver } from "./userNotificationUseCase";
+import {
+  userNotificationRecipientResolve,
+  userNotificationSend,
+} from "./userNotificationUseCase";
 import { userPasswordValidate } from "./userPasswordUseCase";
 
 export function userInvitationRequireMailer(dependencies: Dependencies): void {
@@ -70,6 +73,10 @@ export async function userInvitationAccept(
   }
   userPasswordValidate(input.password);
   const now = dependencies.now().toISOString();
+  const recipient = await userNotificationRecipientResolve(
+    dependencies,
+    invitation.invitedByUserId,
+  );
   const accepted = await dependencies.userInvitations.accept({
     invitationId: invitation.id,
     userId: invitation.userId,
@@ -80,9 +87,9 @@ export async function userInvitationAccept(
   if (!accepted) {
     throw new DomainError("not_found", "招待の URL が無効か期限切れです");
   }
-  await userNotificationDeliver(
+  await userNotificationSend(
     dependencies,
-    invitation.invitedByUserId,
+    recipient,
     `${name} さんが招待を受け付けました`,
     now,
   );

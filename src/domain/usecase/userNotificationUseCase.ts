@@ -56,12 +56,16 @@ export async function userNotificationPreferenceUpdate(
   return preference;
 }
 
-export async function userNotificationDeliver(
+export type UserNotificationRecipient = {
+  userId: string;
+  preference: UserNotificationPreference;
+  email: string | null;
+};
+
+export async function userNotificationRecipientResolve(
   dependencies: Dependencies,
   userId: string,
-  message: string,
-  createdAt: string,
-): Promise<void> {
+): Promise<UserNotificationRecipient> {
   const preference =
     await dependencies.users.findNotificationPreference(userId);
   if (!preference) {
@@ -70,29 +74,54 @@ export async function userNotificationDeliver(
       "通知を受け取るユーザーが見つかりません",
     );
   }
-  if (preference.inApp) {
+  if (!preference.email) {
+    return { userId, preference, email: null };
+  }
+  const user = await dependencies.users.findById(userId);
+  if (!user) {
+    throw new DomainError(
+      "not_found",
+      "通知を受け取るユーザーが見つかりません",
+    );
+  }
+  return { userId, preference, email: user.email };
+}
+
+export async function userNotificationSend(
+  dependencies: Dependencies,
+  recipient: UserNotificationRecipient,
+  message: string,
+  createdAt: string,
+): Promise<void> {
+  if (recipient.preference.inApp) {
     await dependencies.userNotifications.create(
       crypto.randomUUID(),
-      userId,
+      recipient.userId,
       message,
       createdAt,
     );
   }
-  if (preference.email) {
-    const user = await dependencies.users.findById(userId);
-    if (!user) {
-      throw new DomainError(
-        "not_found",
-        "通知を受け取るユーザーが見つかりません",
-      );
-    }
+  if (recipient.preference.email && recipient.email !== null) {
     try {
-      await dependencies.mailer.sendUserNotification(user.email, message);
+      await dependencies.mailer.sendUserNotification(recipient.email, message);
     } catch (error) {
       console.error(
-        `[notification] email delivery failed for user ${userId}`,
+        `[notification] email delivery failed for user ${recipient.userId}`,
         error,
       );
     }
   }
+}
+
+export async function userNotificationDeliver(
+  dependencies: Dependencies,
+  userId: string,
+  message: string,
+  createdAt: string,
+): Promise<void> {
+  const recipient = await userNotificationRecipientResolve(
+    dependencies,
+    userId,
+  );
+  await userNotificationSend(dependencies, recipient, message, createdAt);
 }
