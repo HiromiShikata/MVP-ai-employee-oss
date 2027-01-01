@@ -15,6 +15,7 @@ const items: { label: string; path: string; code: PermissionCode }[] = [
 ];
 export function navigationItems(
   actor: Actor,
+  chatEnabled = true,
 ): { label: string; path: string }[] {
   if (actor.isSuperAdmin)
     return [
@@ -24,6 +25,7 @@ export function navigationItems(
       { label: "相談", path: "/operator/consultations" },
     ];
   return items
+    .filter((item) => chatEnabled || item.path !== "/chats")
     .filter((i) => actor.isOwner || actor.permissions.includes(i.code))
     .map(({ label, path }) => ({ label, path }));
 }

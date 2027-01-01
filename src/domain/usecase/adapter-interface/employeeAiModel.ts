@@ -2,9 +2,7 @@ import type {
   EmployeeAiModelName,
   EmployeeAiPurpose,
 } from "../../entity/employeeAiModel";
-
 export type EmployeeAiJsonSchema = Record<string, unknown>;
-
 export type EmployeeAiRequest = {
   modelName: EmployeeAiModelName;
   purpose: EmployeeAiPurpose;
@@ -12,7 +10,6 @@ export type EmployeeAiRequest = {
   workingDirectory: string | null;
   outputSchema: EmployeeAiJsonSchema | null;
 };
-
 export type EmployeeAiReply = {
   text: string;
   inputTokens: number;
@@ -20,7 +17,6 @@ export type EmployeeAiReply = {
   outputTokens: number;
   costYen: number;
 };
-
 export interface EmployeeAiModel {
   complete(request: EmployeeAiRequest): Promise<EmployeeAiReply>;
 }

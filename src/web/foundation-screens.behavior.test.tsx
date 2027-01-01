@@ -399,6 +399,22 @@ describe("foundation pages", () => {
     expect(await screen.findByRole("link", { name: /相談 4/ })).toBeTruthy();
   });
 
+  it("does not render the chat drawer from a query when chat is disabled", async () => {
+    apiRequestMock.mockImplementation(async (method: string, path: string) => {
+      if (method === "GET" && path === "/api/auth/session") return actor;
+      if (method === "GET" && path === "/api/features") return { chat: false };
+      return null;
+    });
+    resourceData.set("/api/notifications", { items: [], unread: 0 });
+    resourceData.set("/api/tasks?limit=50&offset=0", { items: [], total: 0 });
+    window.history.replaceState(null, "", "/tasks?chat=chat-1");
+
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "仕事" });
+    expect(resourcePaths.has("/api/chats/chat-1")).toBe(false);
+  });
+
   it("lists audit records returned by GET /api/audit-logs", async () => {
     apiRequestMock.mockImplementation(async (method: string, path: string) => {
       if (method === "GET" && path === "/api/auth/session") return actor;

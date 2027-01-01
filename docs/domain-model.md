@@ -193,7 +193,7 @@ erDiagram
 - EmployeeExternalServiceAccount: お客様が AI社員のために作ったアカウント 1 つと、つながりの状態
 - EmployeeExternalServiceAccountTarget: そのアカウントで使ってよいチャンネルかリポジトリ 1 つと、それを使う部署
 - UserExternalServiceAccount: 仕事を頼む人が外のサービスで使うアカウント。本人が、当社の画面にログインした状態で 1 回つなぐ。メールアドレスが同じだけでは結び付けない
-- EmployeeChat: AI社員との会話 1 本。どの部署の会話かを持つ。外のチャンネルか 1 対 1 の会話につながるものと、まだつないでいない画面だけのものがある
+- EmployeeChat: AI社員との会話 1 本。どの部署の会話かを持つ。外のチャンネルか 1 対 1 の会話につながるものと、まだつないでいない画面だけのものがある。1 対 1 の会話は、読める人をそのユーザー 1 人に保つ
 - EmployeeChatUser: 会話に入っている人
 - EmployeeChatMessage: 発言 1 つ。画面で書いたか、どの外のサービスで書いたかを持つ
 - EmployeeChatMessageFile: 発言に付いたファイル 1 つ

@@ -55,14 +55,17 @@ export class D1TaskSearchRepository implements TaskSearchRepository {
       "c.organization_id",
       criteria.includeMessages ? criteria.organizationIds : null,
     );
+    const directMessageScope =
+      " AND (c.direct_user_id IS NULL OR c.direct_user_id = ?)";
     const message = criteria.includeMessages
-      ? `(SELECT m.body FROM employee_chat_messages m JOIN employee_chats c ON c.tenant_id = m.tenant_id AND c.id = m.employee_chat_id WHERE m.tenant_id = t.tenant_id AND (m.task_id = t.id OR m.id = t.source_chat_message_id) AND instr(lower(m.body), lower(?1)) > 0${messageScope.sql} ORDER BY m.created_at LIMIT 1)`
+      ? `(SELECT m.body FROM employee_chat_messages m JOIN employee_chats c ON c.tenant_id = m.tenant_id AND c.id = m.employee_chat_id WHERE m.tenant_id = t.tenant_id AND (m.task_id = t.id OR m.id = t.source_chat_message_id) AND instr(lower(m.body), lower(?1)) > 0${messageScope.sql}${directMessageScope} ORDER BY m.created_at LIMIT 1)`
       : "NULL";
     const matches = `SELECT t.id AS taskId, t.title, e.name AS employeeName, t.status, t.created_at AS createdAt, CASE WHEN instr(lower(t.title), lower(?1)) > 0 THEN t.title END AS matchedTitle, CASE WHEN instr(lower(t.body), lower(?1)) > 0 THEN t.body END AS matchedBody, (SELECT r.body FROM task_results r WHERE r.tenant_id = t.tenant_id AND r.task_id = t.id AND r.status IN (${TASK_RESULT_ACCEPTED_STATUSES.map((status) => `'${status}'`).join(",")}) AND ${TASK_RESULT_NO_FAILED_REVIEW_CONDITION} AND instr(lower(r.body), lower(?1)) > 0 ORDER BY r.version DESC LIMIT 1) AS matchedResult, ${message} AS matchedMessage FROM tasks t JOIN employees e ON e.tenant_id = t.tenant_id AND e.id = t.employee_id WHERE t.tenant_id = ?${scope.sql}`;
     const filtered = `FROM (${matches}) WHERE COALESCE(matchedTitle, matchedBody, matchedResult, matchedMessage) IS NOT NULL`;
     const binds = [
       criteria.query,
       ...messageScope.binds,
+      ...(criteria.includeMessages ? [criteria.viewerUserId] : []),
       criteria.tenantId,
       ...scope.binds,
     ];

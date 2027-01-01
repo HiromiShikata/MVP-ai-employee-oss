@@ -48,15 +48,17 @@ function SidebarItems({
   pathname,
   consultationCount,
   onSelect,
+  chatEnabled,
 }: {
   actor: Actor;
   pathname: string;
   consultationCount: number;
   onSelect: () => void;
+  chatEnabled: boolean;
 }) {
   return (
     <nav className="grid gap-1 p-3">
-      {navigationItems(actor).map(({ path: href, label }) => {
+      {navigationItems(actor, chatEnabled).map(({ path: href, label }) => {
         const Icon = navigationIcons[href];
         const count = href === "/consultations" ? consultationCount : 0;
         return (
@@ -98,6 +100,7 @@ export function AppLayout({
   counts = { consultation: 0, notification: 0 },
   onNotificationRead,
   onLogout,
+  chatEnabled = true,
   initialOpen = null,
   children,
 }: {
@@ -107,6 +110,7 @@ export function AppLayout({
   counts?: { consultation: number; notification: number };
   onNotificationRead: (id: string) => void;
   onLogout: () => void;
+  chatEnabled?: boolean;
   initialOpen?: "navigation" | "notifications" | "user" | null;
   children: ReactNode;
 }) {
@@ -250,6 +254,7 @@ export function AppLayout({
             pathname={pathname}
             consultationCount={counts.consultation}
             onSelect={close}
+            chatEnabled={chatEnabled}
           />
         </aside>
         {open === "navigation" ? (
@@ -260,6 +265,7 @@ export function AppLayout({
                 pathname={pathname}
                 consultationCount={counts.consultation}
                 onSelect={close}
+                chatEnabled={chatEnabled}
               />
             </div>
             <button
@@ -270,7 +276,7 @@ export function AppLayout({
             />
           </div>
         ) : null}
-        <main className="mx-auto grid w-full min-w-0 max-w-[1240px] content-start gap-4 p-4 md:px-7 md:py-8">
+        <main className="@container mx-auto grid w-full min-w-0 max-w-[1240px] content-start gap-4 p-4 md:px-7 md:py-8">
           {children}
         </main>
       </div>

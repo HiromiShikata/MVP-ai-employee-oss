@@ -29,6 +29,10 @@ import type { TaskStepRun } from "../../../domain/entity/taskStepRun";
 import type { TaskStepRunAiUsage } from "../../../domain/entity/taskStepRunAiUsage";
 import { elapsedBenefitMonths } from "../../../domain/entity/tenantAiBudget";
 import type {
+  OperatorConsultationReplyRepository,
+  PendingOperatorConsultation,
+} from "../../../domain/usecase/adapter-interface/repository/operatorConsultationReplyRepository";
+import type {
   TaskRunnerAiUsageCost,
   TaskRunnerBenefitContract,
   TaskRunnerBenefitInvoice,
@@ -135,7 +139,9 @@ function taskOf(row: TaskRow): Task {
   };
 }
 
-export class D1TaskRunnerRepository implements TaskRunnerRepository {
+export class D1TaskRunnerRepository
+  implements TaskRunnerRepository, OperatorConsultationReplyRepository
+{
   public constructor(private readonly database: D1Database) {}
 
   public async findEmployee(
@@ -643,6 +649,14 @@ export class D1TaskRunnerRepository implements TaskRunnerRepository {
         message.createdAt,
       )
       .run();
+    if (message.author === "operator") {
+      await this.database
+        .prepare(
+          "UPDATE operator_consultations SET employee_reply_claim_token = NULL, employee_reply_claimed_at = NULL WHERE id = ?",
+        )
+        .bind(message.operatorConsultationId)
+        .run();
+    }
   }
 
   public async listOperatorConsultationMessages(
@@ -656,6 +670,90 @@ export class D1TaskRunnerRepository implements TaskRunnerRepository {
       .bind(tenantId, taskId)
       .all<OperatorConsultationMessage>();
     return rows.results;
+  }
+
+  public async listPendingOperatorReplies(): Promise<
+    PendingOperatorConsultation[]
+  > {
+    const rows = await this.database
+      .prepare(
+        `SELECT c.id, c.tenant_id AS tenantId, m.id AS messageId, m.tenant_id AS messageTenantId,
+        m.operator_consultation_id AS operatorConsultationId, m.author,
+        m.body || char(10) || COALESCE((SELECT first_message.body FROM operator_consultation_messages first_message WHERE first_message.operator_consultation_id = c.id ORDER BY first_message.created_at, first_message.rowid LIMIT 1), '') AS body,
+        m.created_at AS createdAt
+       FROM operator_consultations c
+       JOIN operator_consultation_messages m ON m.operator_consultation_id = c.id AND m.tenant_id = c.tenant_id
+       WHERE (c.employee_reply_claim_token IS NULL OR julianday(c.employee_reply_claimed_at) <= julianday('now', '-10 minutes') OR m.created_at > c.employee_reply_claimed_at)
+         AND m.rowid = (SELECT latest.rowid FROM operator_consultation_messages latest
+                        WHERE latest.operator_consultation_id = c.id ORDER BY latest.created_at DESC, latest.rowid DESC LIMIT 1)
+         AND m.author = 'operator'`,
+      )
+      .all<
+        PendingOperatorConsultation["latestMessage"] & {
+          id: string;
+          tenantId: string;
+          messageId: string;
+          messageTenantId: string;
+        }
+      >();
+    return rows.results.map((row) => ({
+      id: row.id,
+      tenantId: row.tenantId,
+      latestMessage: {
+        id: row.messageId,
+        tenantId: row.messageTenantId,
+        operatorConsultationId: row.operatorConsultationId,
+        author: row.author,
+        body: row.body,
+        createdAt: row.createdAt,
+      },
+    }));
+  }
+
+  public async claimOperatorReply(
+    id: string,
+    token: string,
+    claimedAt: string,
+  ): Promise<boolean> {
+    const result = await this.database
+      .prepare(
+        "UPDATE operator_consultations SET employee_reply_claim_token = ?, employee_reply_claimed_at = ? WHERE id = ? AND (employee_reply_claim_token IS NULL OR julianday(employee_reply_claimed_at) <= julianday('now', '-10 minutes') OR EXISTS (SELECT 1 FROM operator_consultation_messages WHERE operator_consultation_id = ? AND author = 'operator' AND created_at > employee_reply_claimed_at))",
+      )
+      .bind(token, claimedAt, id, id)
+      .run();
+    return result.meta.changes === 1;
+  }
+
+  public async insertEmployeeReply(
+    consultationId: string,
+    message: OperatorConsultationMessage,
+    token: string,
+  ): Promise<boolean> {
+    const result = await this.database.batch([
+      this.database
+        .prepare(
+          "INSERT INTO operator_consultation_messages (id, tenant_id, operator_consultation_id, author, body, created_at) SELECT ?, ?, ?, 'employee', ?, ? WHERE EXISTS (SELECT 1 FROM operator_consultations WHERE id = ? AND employee_reply_claim_token = ?)",
+        )
+        .bind(
+          message.id,
+          message.tenantId,
+          consultationId,
+          message.body,
+          message.createdAt,
+          consultationId,
+          token,
+        ),
+    ]);
+    return result[0]?.meta.changes === 1;
+  }
+
+  public async releaseOperatorReply(id: string, token: string): Promise<void> {
+    await this.database
+      .prepare(
+        "UPDATE operator_consultations SET employee_reply_claim_token = NULL, employee_reply_claimed_at = NULL WHERE id = ? AND employee_reply_claim_token = ?",
+      )
+      .bind(id, token)
+      .run();
   }
 
   public async insertCustomerConsultation(

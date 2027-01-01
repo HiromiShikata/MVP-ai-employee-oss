@@ -1,0 +1,1 @@
+CREATE TABLE chat_identity_prompts (external_service_id TEXT NOT NULL REFERENCES external_services(id), external_user_id TEXT NOT NULL, prompted_at TEXT NOT NULL, PRIMARY KEY (external_service_id, external_user_id));
