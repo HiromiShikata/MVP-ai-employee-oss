@@ -13,6 +13,25 @@ npm run start:local
 
 The environment variables are `SEED_PASSWORD`, `SEED_OWNER_EMAIL`, `SEED_SUPER_ADMIN_EMAIL`, `APP_ORIGIN`, `AWS_SES_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `MAIL_FROM`, `OPERATOR_EMAIL`, and `TWO_FACTOR_SECRET_KEY`. `TWO_FACTOR_SECRET_KEY` is a Base64-encoded 32-byte key used to encrypt the two-factor authentication secret and is not stored in the repository. For local execution, put the output of `TWO_FACTOR_SECRET_KEY=$(openssl rand -base64 32)` in `.dev.vars`. In production, configure it before release with `wrangler secret put TWO_FACTOR_SECRET_KEY`. Local execution uses Wrangler's local D1 and R2 emulation.
 
+## Deploying to Cloudflare
+
+Deployment runs only from the `Deploy Cloudflare` workflow (`.github/workflows/deploy-cloudflare.yml`), started by hand with `workflow_dispatch`. Merging to `main` does not deploy.
+
+1. Start the workflow and enter `staging` or `production` in the `environment` input. The input has no default. An empty or unknown value stops the run before anything changes.
+2. `scripts/deployCloudflare.ts` checks the environment first. It stops, changing nothing, when a required GitHub secret is blank, when `wrangler.jsonc` has no block for that environment, or when that block still holds `NOT_PROVISIONED` (a Cloudflare resource that does not exist yet).
+3. Otherwise it runs, in order: `npm run build`, then `wrangler d1 migrations apply DB --remote` for the environment's database, then `wrangler deploy` for its Worker. A failed step stops the run, so a failed migration never deploys the Worker.
+
+`wrangler.jsonc` declares each environment under `env`, with its own Worker name, D1 database, and R2 bucket, so `staging` and `production` never share data. Wrangler does not inherit bindings into an environment. Every binding, including any Durable Object or Container binding added later, must therefore be declared in both `staging` and `production`.
+
+Before the first deploy of an environment, create its D1 database and R2 bucket, then replace `NOT_PROVISIONED` in that environment's `database_id` and `APP_ORIGIN` with the real values.
+
+Secrets used by the workflow, stored as GitHub repository secrets with these names:
+
+- `CLOUDFLARE_API_TOKEN`: an API token allowed to deploy Workers and to apply migrations to D1 in the account.
+- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID.
+
+Runtime secrets are not stored in GitHub. Set them on the Worker of each environment with `npx wrangler secret put <NAME> --env <staging|production>`, for example `TWO_FACTOR_SECRET_KEY` (see Running locally for the list).
+
 ## Screens
 
 | Screen | URL | Required scope | Status |
