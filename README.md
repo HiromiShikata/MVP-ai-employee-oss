@@ -18,7 +18,7 @@ The environment variables are `SEED_PASSWORD`, `SEED_OWNER_EMAIL`, `SEED_SUPER_A
 Deployment runs only from the `Deploy Cloudflare` workflow (`.github/workflows/deploy-cloudflare.yml`), started by hand with `workflow_dispatch`. Merging to `main` does not deploy.
 
 1. Start the workflow and enter `staging` or `production` in the `environment` input. The input has no default. An empty or unknown value stops the run before anything changes.
-2. `scripts/deployCloudflare.ts` checks the environment first. It stops, changing nothing, when a required GitHub secret is blank, when `wrangler.jsonc` has no block for that environment, or when that block still holds `NOT_PROVISIONED` (a Cloudflare resource that does not exist yet), or when that block lacks the employee runner bindings (the `EmployeeRunner` and `TaskContainer` Durable Objects, their `exports`, and the `TaskContainer` container).
+2. `scripts/deployCloudflare.ts` checks the environment first. It stops, changing nothing, when a required GitHub secret is blank, when `wrangler.jsonc` has no block for that environment, or when that block still holds `NOT_PROVISIONED` (a Cloudflare resource that does not exist yet).
 3. Otherwise it runs, in order: `npm run build`, then `wrangler d1 migrations apply DB --remote` for the environment's database, then `wrangler deploy` for its Worker. A failed step stops the run, so a failed migration never deploys the Worker.
 
 `wrangler.jsonc` declares each environment under `env`, with its own Worker name, D1 database, and R2 bucket, so `staging` and `production` never share data. Wrangler does not inherit bindings into an environment. Every binding, including any Durable Object or Container binding added later, must therefore be declared in both `staging` and `production`.
@@ -31,6 +31,12 @@ Secrets used by the workflow, stored as GitHub repository secrets with these nam
 - `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID.
 
 Runtime secrets are not stored in GitHub. Set them on the Worker of each environment with `npx wrangler secret put <NAME> --env <staging|production>`, for example `TWO_FACTOR_SECRET_KEY` (see Running locally for the list).
+
+The chat feature also reads `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`, and `EXTERNAL_SERVICE_TOKEN_KEY`.
+
+AI employee chat can be configured with `EMPLOYEE_AI_PROVIDER`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, and `EMPLOYEE_AI_PRICES`. The provider is `openai` or `anthropic`, and the models are `gpt-6-luna` and `claude-sonnet-5.6` respectively. `EMPLOYEE_AI_PRICES` uses the same JSON format as the price file.
+
+Chat is enabled only when `CHAT_ENABLED` is the string `true`. Any other value, or no value, disables it. `wrangler.jsonc` sets it to `false` at the top level and in each of the `staging` and `production` environments, because wrangler does not inherit vars into an environment. `wrangler.local.jsonc` sets it to `true` for local development. The Slack and AI secrets above are set per environment with `npx wrangler secret put <NAME> --env <staging|production>`, the same as `TWO_FACTOR_SECRET_KEY`.
 
 ## Cloud AI employee runner
 
@@ -56,34 +62,34 @@ The check sends work to two employees, stops the server while both are inside a 
 
 ## Screens
 
-| Screen                              | URL                                                           | Required scope            | Status                               |
-| ----------------------------------- | ------------------------------------------------------------- | ------------------------- | ------------------------------------ |
-| Login                               | `/login`                                                      | Everyone                  | Implemented                          |
-| Password reset                      | `/password-reset`                                             | Everyone                  | Implemented                          |
-| Accept invitation                   | `/invitations/{number}`                                       | Invitee                   | Implemented                          |
-| Employee list                       | `/employees`                                                  | View work                 | Implemented                          |
-| Recruitment                         | `/employees/new`                                              | Recruitment and contracts | Implemented                          |
-| One employee                        | `/employees/{number}`                                         | View work                 | Implemented                          |
-| Assigned work                       | `/employees/{number}/instruction`                             | Manage AI employees       | Implemented                          |
-| Employee account                    | `/employees/{number}/accounts`                                | Manage AI employees       | Not implemented                      |
-| Task list                           | `/tasks`                                                      | View work                 | Implemented                          |
-| One task                            | `/tasks/{number}`                                             | View work                 | Implemented                          |
-| Conversation                        | `/chats/{number}`                                             | View work                 | Implemented (empty state)            |
-| Consultation list                   | `/consultations`                                              | Request work              | Implemented                          |
-| Consultation                        | `/consultations/{number}`                                     | Request work              | Implemented                          |
-| Contracts and billing               | `/contracts`                                                  | Recruitment and contracts | Implemented                          |
-| Users                               | `/users`                                                      | Users and roles           | Implemented                          |
-| Invitations and import              | `/users/invite`, `/users/import`                              | Users and roles           | Implemented (import not implemented) |
-| Roles                               | `/roles`                                                      | Users and roles           | Implemented                          |
-| Departments and import              | `/organizations`, `/organizations/import`                     | Manage departments        | Implemented                          |
-| Company settings                    | `/settings`                                                   | Company settings          | Implemented                          |
-| Audit log                           | `/audit-logs`                                                 | Audit log                 | Implemented                          |
-| Own settings                        | `/profile`                                                    | Everyone                  | Implemented                          |
-| Notifications                       | `/notifications`                                              | Everyone                  | Implemented                          |
-| Operator consultations              | `/operator/consultations`, `/operator/consultations/{number}` | SuperAdmin                | Implemented                          |
-| Operator companies                  | `/operator/tenants`                                           | SuperAdmin                | Implemented                          |
-| Operator roles and monthly salaries | `/operator/occupations`                                       | SuperAdmin                | Implemented                          |
-| Operator costs                      | `/operator/costs`                                             | SuperAdmin                | Implemented                          |
+| Screen | URL | Required scope | Status |
+| --- | --- | --- | --- |
+| Login | `/login` | Everyone | Implemented |
+| Password reset | `/password-reset` | Everyone | Implemented |
+| Accept invitation | `/invitations/{number}` | Invitee | Implemented |
+| Employee list | `/employees` | View work | Implemented |
+| Recruitment | `/employees/new` | Recruitment and contracts | Implemented |
+| One employee | `/employees/{number}` | View work | Implemented |
+| Assigned work | `/employees/{number}/instruction` | Manage AI employees | Implemented |
+| Employee account | `/employees/{number}/accounts` | Manage AI employees | Implemented |
+| Task list | `/tasks` | View work | Implemented |
+| One task | `/tasks/{number}` | View work | Implemented |
+| Conversation | `/chats`, `/chats/{number}`, `/chats?employee={number}` | View work | Implemented |
+| Consultation list | `/consultations` | Request work | Implemented |
+| Consultation | `/consultations/{number}` | Request work | Implemented |
+| Contracts and billing | `/contracts` | Recruitment and contracts | Implemented |
+| Users | `/users` | Users and roles | Implemented |
+| Invitations and import | `/users/invite`, `/users/import` | Users and roles | Implemented (import not implemented) |
+| Roles | `/roles` | Users and roles | Implemented |
+| Departments and import | `/organizations`, `/organizations/import` | Manage departments | Implemented |
+| Company settings | `/settings` | Company settings | Implemented |
+| Audit log | `/audit-logs` | Audit log | Implemented |
+| Own settings | `/profile` | Everyone | Implemented |
+| Notifications | `/notifications` | Everyone | Implemented |
+| Operator consultations | `/operator/consultations`, `/operator/consultations/{number}` | SuperAdmin | Implemented |
+| Operator companies | `/operator/tenants` | SuperAdmin | Implemented |
+| Operator roles and monthly salaries | `/operator/occupations` | SuperAdmin | Implemented |
+| Operator costs | `/operator/costs` | SuperAdmin | Implemented |
 
 This repository has no public Storybook hosting. A pull request that changes screen display includes screenshots of the actual screen at PC and smartphone widths in its body instead of Storybook story URLs.
 

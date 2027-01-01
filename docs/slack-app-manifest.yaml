@@ -1,0 +1,38 @@
+# Slack app manifest for the employee chat connection.
+# Not applied automatically: create or update the Slack app by hand from this file.
+# Replace <WORKER_ORIGIN> with the deployed Worker origin, for example https://example.workers.dev.
+display_information:
+  name: AI社員
+features:
+  bot_user:
+    display_name: AI社員
+    always_online: false
+oauth_config:
+  redirect_urls:
+    - <WORKER_ORIGIN>/api/external-services/slack/oauth/callback
+  scopes:
+    # The app acts as the employee's own Slack user, so only user scopes are requested.
+    user:
+      - chat:write
+      - channels:read
+      - groups:read
+      - im:read
+      - mpim:read
+      - channels:history
+      - groups:history
+      - im:history
+      - mpim:history
+      - channels:join
+      - users:read
+      - users:read.email
+settings:
+  event_subscriptions:
+    request_url: <WORKER_ORIGIN>/api/external-services/slack/events
+    user_events:
+      - message.channels
+      - message.groups
+      - message.im
+      - message.mpim
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: true

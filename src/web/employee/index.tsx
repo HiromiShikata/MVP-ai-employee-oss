@@ -33,20 +33,24 @@ export function EmployeePage({ actor }: { actor: Actor }) {
     );
   }
   return (
-    <EmployeeCardList
-      overview={overview.data}
-      canRequest={can(actor, "task_request")}
-      canHire={can(actor, "employment_contract_management")}
-    />
+    <div className="@container min-w-0">
+      <EmployeeCardList
+        overview={overview.data}
+        canRequest={can(actor, "task_request")}
+        canHire={can(actor, "employment_contract_management")}
+      />
+    </div>
   );
 }
 
 export function EmployeeDetailPage({
   actor,
   employeeId,
+  chatEnabled = true,
 }: {
   actor: Actor;
   employeeId: string;
+  chatEnabled?: boolean;
 }) {
   const detail = useResource<EmployeeDetail>(`/api/employees/${employeeId}`);
   if (!detail.data) {
@@ -65,6 +69,7 @@ export function EmployeeDetailPage({
       now={new Date()}
       canRequest={can(actor, "task_request")}
       canManage={can(actor, "employee_management")}
+      chatEnabled={chatEnabled}
     />
   );
 }

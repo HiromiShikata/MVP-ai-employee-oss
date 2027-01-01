@@ -117,7 +117,7 @@ export function EmployeeCardList({
           社員はありません
         </p>
       ) : (
-        <ul className="grid gap-4 lg:grid-cols-2">
+        <ul className="grid gap-4 @min-[760px]:grid-cols-2">
           {overview.items.map((employee) => (
             <EmployeeCardItem
               key={employee.id}

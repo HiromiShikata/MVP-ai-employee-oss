@@ -7,7 +7,7 @@ import { employeeAiModelsFromEnvironment } from "../../runner/employeeAiModelsFr
 import type { TaskPipeline } from "../../runner/taskPipelines";
 import { taskPipelinesOfJson } from "../../runner/taskPipelines";
 import type { EmployeeAiPrice } from "../ai/employeeAiPrice";
-import { employeeAiPricesOfText } from "../ai/employeeAiPriceFile";
+import { employeeAiPricesFromJson } from "../ai/employeeAiPriceParser";
 import type { ErrorReportEnv } from "../error-report/reportUnhandledError";
 import { reportUnhandledError } from "../error-report/reportUnhandledError";
 import { type MailerEnv, mailerOf } from "../mail/mailerOf";
@@ -57,7 +57,7 @@ export function employeeAiModelsOf(
   scriptedModel: EmployeeAiModel,
 ): Record<EmployeeAiModelName, EmployeeAiModel> {
   const prices: Record<string, EmployeeAiPrice> = env.RUNNER_PRICES_JSON
-    ? employeeAiPricesOfText(env.RUNNER_PRICES_JSON, "RUNNER_PRICES_JSON")
+    ? employeeAiPricesFromJson(env.RUNNER_PRICES_JSON, "RUNNER_PRICES_JSON")
     : {};
   return employeeAiModelsFromEnvironment(
     {

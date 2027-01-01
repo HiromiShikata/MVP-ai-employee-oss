@@ -41,6 +41,7 @@ export async function taskSearch(
   return dependencies.taskSearch.search({
     tenantId: tenantActor.tenantId,
     organizationIds: await organizationScopeOf(dependencies.users, tenantActor),
+    viewerUserId: tenantActor.id,
     includeMessages: canReadMessages(tenantActor),
     query,
     limit: input.limit,
@@ -61,6 +62,7 @@ export async function taskContextGet(
     tenantId: tenantActor.tenantId,
     taskId,
     organizationIds: await organizationScopeOf(dependencies.users, tenantActor),
+    viewerUserId: tenantActor.id,
     includeMessages: canReadMessages(tenantActor),
   });
   if (!context) throw new DomainError("not_found", "見つかりません");

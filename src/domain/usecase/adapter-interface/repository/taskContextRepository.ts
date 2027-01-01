@@ -20,6 +20,7 @@ export interface TaskContextRepository {
     tenantId: string;
     taskId: string;
     organizationIds: string[] | null;
+    viewerUserId: string;
     includeMessages: boolean;
   }): Promise<TaskContext | null>;
 }

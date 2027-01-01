@@ -66,7 +66,7 @@ import {
   requestBodyStringList,
 } from "./requestBody";
 import { responseEmpty, responseJson } from "./response";
-import { chatRoutes } from "./routes/chatRoutes";
+import { chatPublicRoutes, chatRoutes } from "./routes/chatRoutes";
 import { consultationRoutes } from "./routes/consultationRoutes";
 import { contractRoutes } from "./routes/contractRoutes";
 import { employeeRoutes } from "./routes/employeeRoutes";
@@ -84,6 +84,12 @@ export type RouteContext = {
   dependencies: Dependencies;
   secureCookie: boolean;
   parameters: string[];
+  chatEnabled: boolean;
+  executionContext?: ExecutionContext;
+  reportUnhandledError: (
+    place: string,
+    error: unknown,
+  ) => Promise<string | null>;
 };
 type PublicRoute = {
   method: string;
@@ -135,6 +141,11 @@ const audit = async (
 };
 
 export const PUBLIC_ROUTES: PublicRoute[] = [
+  {
+    method: "GET",
+    pattern: /^\/api\/features$/,
+    public: async ({ chatEnabled }) => responseJson({ chat: chatEnabled }),
+  },
   {
     method: "GET",
     pattern: /^\/api\/health$/,
@@ -632,6 +643,7 @@ export const PROTECTED_ROUTES: ProtectedRoute[] = [
     },
   },
 ];
+PUBLIC_ROUTES.push(...chatPublicRoutes);
 PROTECTED_ROUTES.push(
   ...employeeRoutes,
   ...taskRoutes,

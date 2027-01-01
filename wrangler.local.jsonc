@@ -6,6 +6,7 @@
   "tsconfig": "./tsconfig.worker.json",
   "vars": {
     "APP_ORIGIN": "http://localhost:8787",
+    "CHAT_ENABLED": "true",
     "EMPLOYEE_AI_PROVIDER": "scripted",
     "RUNNER_PIPELINES_JSON": "[{\"kind\":\"engineer\",\"taskTypeId\":\"seed-task-fix\",\"checkCommand\":[\"sh\",\"-c\",\"test -f scripted-output.txt && grep -qx blocked network-probe.txt && grep -qx no-keys keys-probe.txt\"]}]"
   },
@@ -21,6 +22,7 @@
       "database_id": "NOT_PROVISIONED"
     }
   ],
+  "triggers": { "crons": ["* * * * *"] },
   "r2_buckets": [
     {
       "binding": "FILES",

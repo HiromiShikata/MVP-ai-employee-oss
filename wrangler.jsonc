@@ -6,6 +6,7 @@
   "tsconfig": "./tsconfig.worker.json",
   "vars": {
     "APP_ORIGIN": "https://demo-ai-employee.example.test",
+    "CHAT_ENABLED": "false",
     "EMPLOYEE_RUNNER_WAKE_ENABLED": "false"
   },
   "assets": {
@@ -64,6 +65,7 @@
       "tsconfig": "./tsconfig.worker.json",
       "vars": {
         "APP_ORIGIN": "NOT_PROVISIONED",
+        "CHAT_ENABLED": "false",
         "EMPLOYEE_RUNNER_WAKE_ENABLED": "false"
       },
       "assets": {
@@ -122,6 +124,7 @@
       "tsconfig": "./tsconfig.worker.json",
       "vars": {
         "APP_ORIGIN": "NOT_PROVISIONED",
+        "CHAT_ENABLED": "false",
         "EMPLOYEE_RUNNER_WAKE_ENABLED": "false"
       },
       "assets": {

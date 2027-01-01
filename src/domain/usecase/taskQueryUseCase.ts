@@ -13,6 +13,16 @@ import {
 
 export type TaskListResult = { items: TaskWithDisplay[]; total: number };
 
+export function taskWaitingOrder(
+  queue: Array<Task & { position: number }>,
+  taskId: string,
+): number {
+  const waitingTasks = queue
+    .filter((queuedTask) => queuedTask.status === "waiting")
+    .sort((left, right) => left.position - right.position);
+  return waitingTasks.findIndex((queuedTask) => queuedTask.id === taskId) + 1;
+}
+
 export async function taskList(
   dependencies: TaskDependencies,
   actor: Actor,
@@ -59,13 +69,9 @@ export async function taskGet(
     task.tenantId,
     task.employeeId,
   );
-  const waitingTasks = queue
-    .filter((queuedTask) => queuedTask.status === "waiting")
-    .sort((left, right) => left.position - right.position);
   return {
     ...task,
-    waitingOrder:
-      waitingTasks.findIndex((queuedTask) => queuedTask.id === task.id) + 1,
+    waitingOrder: taskWaitingOrder(queue, task.id),
   };
 }
 
