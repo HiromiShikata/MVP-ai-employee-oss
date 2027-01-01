@@ -26,5 +26,65 @@
   ],
   "triggers": {
     "crons": ["0 0 * * *", "0 15 * * *"]
+  },
+  "env": {
+    "staging": {
+      "name": "mvp-ai-employee-staging",
+      "main": "src/worker/index.ts",
+      "compatibility_date": "2026-12-01",
+      "vars": {
+        "APP_ORIGIN": "NOT_PROVISIONED"
+      },
+      "assets": {
+        "directory": "./dist/web",
+        "not_found_handling": "single-page-application",
+        "binding": "ASSETS"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "mvp-ai-employee-staging",
+          "database_id": "NOT_PROVISIONED"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "FILES",
+          "bucket_name": "mvp-ai-employee-files-staging"
+        }
+      ],
+      "triggers": {
+        "crons": ["0 0 * * *", "0 15 * * *"]
+      }
+    },
+    "production": {
+      "name": "mvp-ai-employee-production",
+      "main": "src/worker/index.ts",
+      "compatibility_date": "2026-12-01",
+      "vars": {
+        "APP_ORIGIN": "NOT_PROVISIONED"
+      },
+      "assets": {
+        "directory": "./dist/web",
+        "not_found_handling": "single-page-application",
+        "binding": "ASSETS"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "mvp-ai-employee-production",
+          "database_id": "NOT_PROVISIONED"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "FILES",
+          "bucket_name": "mvp-ai-employee-files-production"
+        }
+      ],
+      "triggers": {
+        "crons": ["0 0 * * *", "0 15 * * *"]
+      }
+    }
   }
 }
