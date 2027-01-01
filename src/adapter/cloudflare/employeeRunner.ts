@@ -11,6 +11,11 @@ import {
   type TaskBaselineStore,
 } from "../workspace/containerTaskWorkspace";
 import {
+  nextAlarmDelayMsAfterRun,
+  RETRY_DELAY_MS,
+  watchdogMsOf,
+} from "./employeeRunnerSchedule";
+import {
   employeeAiModelsOf,
   type RunnerBindings,
   taskPipelinesOf,
@@ -19,14 +24,9 @@ import {
 
 const IDENTITY_KEY = "employee";
 const BASELINE_KEY_PREFIX = "baseline:";
-const RETRY_DELAY_MS = 60_000;
-const WATCHDOG_MS_DEFAULT = 120_000;
 const WAKE_REQUESTED_KEY = "wakeRequested";
 const SCRIPTED_WORK_DELAY_MS_DEFAULT = 0;
 const SCRIPTED_OUTPUT_PATH = "scripted-output.txt";
-// Runs inside the task container: records whether the container can reach an
-// outside address and whether an AI key is visible to it. The local check
-// requires "blocked" and "no-keys" before a task is delivered.
 const SCRIPTED_PROBE_SCRIPT = [
   "node -e \"fetch('https://example.com/').then(() => process.exit(0), () => process.exit(1))\" && echo reachable > network-probe.txt || echo blocked > network-probe.txt",
   'if [ -z "$OPENAI_API_KEY$ANTHROPIC_API_KEY" ]; then echo no-keys > keys-probe.txt; else echo keys-visible > keys-probe.txt; fi',
@@ -46,11 +46,6 @@ function scriptedWorkDelayMsOf(env: RunnerBindings): number {
     env.SCRIPTED_WORK_DELAY_MS ?? SCRIPTED_WORK_DELAY_MS_DEFAULT,
   );
   return Number.isFinite(value) && value > 0 ? value : 0;
-}
-
-function watchdogMsOf(env: RunnerBindings): number {
-  const value = Number(env.RUNNER_WATCHDOG_MS ?? WATCHDOG_MS_DEFAULT);
-  return Number.isFinite(value) && value > 0 ? value : WATCHDOG_MS_DEFAULT;
 }
 
 function sleep(milliseconds: number): Promise<void> {
@@ -85,7 +80,9 @@ export class EmployeeRunner extends DurableObject<RunnerBindings> {
       return;
     }
     await this.ctx.storage.delete(WAKE_REQUESTED_KEY);
-    await this.ctx.storage.setAlarm(Date.now() + watchdogMsOf(this.env));
+    await this.ctx.storage.setAlarm(
+      Date.now() + watchdogMsOf(this.env.RUNNER_WATCHDOG_MS),
+    );
     try {
       await runEmployeeLoop(this.dependenciesOf(identity), identity);
     } catch (error) {
@@ -98,8 +95,11 @@ export class EmployeeRunner extends DurableObject<RunnerBindings> {
       return;
     }
     await this.ctx.storage.deleteAlarm();
-    if ((await this.ctx.storage.get<boolean>(WAKE_REQUESTED_KEY)) === true) {
-      await this.ctx.storage.setAlarm(Date.now());
+    const wakeRequested =
+      (await this.ctx.storage.get<boolean>(WAKE_REQUESTED_KEY)) === true;
+    const delayMs = nextAlarmDelayMsAfterRun({ failed: false, wakeRequested });
+    if (delayMs !== null) {
+      await this.ctx.storage.setAlarm(Date.now() + delayMs);
     }
   }
 
