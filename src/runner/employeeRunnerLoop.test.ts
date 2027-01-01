@@ -181,6 +181,7 @@ function buildWorld(
     pipelines: [options.pipeline ?? engineerPipeline],
     now: clock.now,
     log: () => undefined,
+    archiveWorkspaces: true,
   };
   return { repository, clock, calls, dependencies };
 }
@@ -1981,6 +1982,35 @@ describe("runEmployeeLoop engineer workspace", () => {
       ),
     ).toBe(false);
     expect(world.repository.tasks.get("task-1")?.status).toBe("canceled");
+  });
+
+  it("does not archive the workspace at a passed check while the revision feature is off", async () => {
+    const commands: string[] = [];
+    let snapshots = 0;
+    const world = buildWorld(
+      ["task-1"],
+      {},
+      {
+        workspace: {
+          directory: "/work/no-archive",
+          run: async (argv) => {
+            commands.push(argv.join(" "));
+            return sameCommand(argv, WORKSPACE_SNAPSHOT_COMMAND)
+              ? { exitCode: 0, output: `snapshot-${++snapshots}` }
+              : { exitCode: 0, output: "check output" };
+          },
+          remove: async () => undefined,
+          readBaselineSnapshot: async () => null,
+          saveBaselineSnapshot: async () => undefined,
+        },
+      },
+    );
+    world.dependencies.archiveWorkspaces = false;
+
+    await expect(
+      runEmployeeLoop(world.dependencies, { tenantId, employeeId }),
+    ).resolves.toEqual({ delivered: ["task-1"], held: [] });
+    expect(commands.some((command) => command.includes("tar"))).toBe(false);
   });
 
   it("creates the workspace once for a first-time engineer task", async () => {
