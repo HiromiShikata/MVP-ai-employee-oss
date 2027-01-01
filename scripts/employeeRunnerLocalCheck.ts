@@ -4,12 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-// Runs the AI employee runner end to end against a local `wrangler dev` started
-// by this script. It checks that a requested task is delivered, that a task
-// continues from its finished steps after the server is killed mid-work, and
-// that two employees work at the same time. The AI is the scripted local fake.
-// It needs Docker for the task container and never calls a paid API.
-
 const ROOT = join(import.meta.dirname, "..");
 const CONFIG_PATH = "wrangler.local.jsonc";
 const PORT = 8811;
@@ -17,7 +11,7 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 const TENANT_ID = "seed-tenant-demo-tenant";
 const ORGANIZATION_ID = "seed-development";
 const TASK_TYPE_ID = "seed-task-fix";
-const FIRST_EMPLOYEE_ID = "seed-employee-1";
+const FIRST_EMPLOYEE_ID = "check-employee-1";
 const SECOND_EMPLOYEE_ID = "check-employee-2";
 const OWNER_EMAIL = "owner@example.test";
 const SCRIPTED_WORK_DELAY_MS = 10000;
@@ -106,7 +100,6 @@ function localDatabasePath(): string {
   throw new Error("local D1 database file with task_steps was not found");
 }
 
-// Reads the local D1 file directly so that polling is not slowed by the CLI.
 function readD1(sql: string): Row[] {
   const database = new DatabaseSync(localDatabasePath(), {
     readOnly: true,
@@ -123,16 +116,16 @@ function quoteList(values: string[]): string {
   return values.map((value) => `'${value}'`).join(", ");
 }
 
-function ensureSecondEmployee(): void {
+function ensureCheckEmployee(employeeId: string, name: string): void {
   const createdAt = new Date().toISOString();
   queryD1(
-    `INSERT OR IGNORE INTO employees (id, tenant_id, occupation_id, name, created_at) VALUES ('${SECOND_EMPLOYEE_ID}', '${TENANT_ID}', 'seed-engineer', 'AI employee 2', '${createdAt}')`,
+    `INSERT OR IGNORE INTO employees (id, tenant_id, occupation_id, name, created_at) VALUES ('${employeeId}', '${TENANT_ID}', 'seed-engineer', '${name}', '${createdAt}')`,
   );
   queryD1(
-    `INSERT OR IGNORE INTO employee_contracts (id, tenant_id, employee_id, monthly_salary_yen, started_at, ended_at) VALUES ('${SECOND_EMPLOYEE_ID}-contract', '${TENANT_ID}', '${SECOND_EMPLOYEE_ID}', 140000, '${createdAt}', NULL)`,
+    `INSERT OR IGNORE INTO employee_contracts (id, tenant_id, employee_id, monthly_salary_yen, started_at, ended_at) VALUES ('${employeeId}-contract', '${TENANT_ID}', '${employeeId}', 140000, '${createdAt}', NULL)`,
   );
   queryD1(
-    `INSERT OR IGNORE INTO employee_organizations (id, tenant_id, employee_id, organization_id) VALUES ('${SECOND_EMPLOYEE_ID}-organization', '${TENANT_ID}', '${SECOND_EMPLOYEE_ID}', '${ORGANIZATION_ID}')`,
+    `INSERT OR IGNORE INTO employee_organizations (id, tenant_id, employee_id, organization_id) VALUES ('${employeeId}-organization', '${TENANT_ID}', '${employeeId}', '${ORGANIZATION_ID}')`,
   );
 }
 
@@ -187,7 +180,6 @@ async function waitForServer(password: string): Promise<void> {
         return;
       }
     } catch (error) {
-      // The server is not listening yet; retry until the deadline.
       void error;
     }
     await sleep(POLL_INTERVAL_MS);
@@ -255,20 +247,26 @@ async function waitForDelivered(
 
 type RunningStep = { taskId: string; stepId: string };
 
-// Waits until both tasks have a step run open at the same time, then returns so
-// the server is killed while both employees are in the middle of their work.
 async function waitForRunningStepOfBothTasks(
   taskIds: string[],
 ): Promise<RunningStep[]> {
   const deadline = Date.now() + WAIT_LIMIT_MS;
   const runningSql = `SELECT s.task_id AS taskId, s.id AS stepId FROM task_step_runs r JOIN task_steps s ON s.id = r.task_step_id AND s.tenant_id = r.tenant_id WHERE r.ended_at IS NULL AND s.task_id IN (${quoteList(taskIds)})`;
+  const finishedSql = `SELECT DISTINCT s.task_id AS taskId FROM task_step_runs r JOIN task_steps s ON s.id = r.task_step_id AND s.tenant_id = r.tenant_id WHERE r.ended_at IS NOT NULL AND s.task_id IN (${quoteList(taskIds)})`;
   while (Date.now() < deadline) {
     const running = readD1(runningSql).map((row) => ({
       taskId: String(row.taskId),
       stepId: String(row.stepId),
     }));
     const runningTaskIds = new Set(running.map((step) => step.taskId));
-    if (taskIds.every((taskId) => runningTaskIds.has(taskId))) {
+    const finishedTaskIds = new Set(
+      readD1(finishedSql).map((row) => String(row.taskId)),
+    );
+    if (
+      taskIds.every(
+        (taskId) => runningTaskIds.has(taskId) && finishedTaskIds.has(taskId),
+      )
+    ) {
       return running;
     }
     await sleep(FAST_POLL_INTERVAL_MS);
@@ -318,6 +316,7 @@ function runChecks(input: {
   runningStepsBeforeKill: RunningStep[];
   finishedRunsBeforeKill: StepRun[];
   stepCountsBeforeKill: Map<string, number>;
+  unfinishedAtKill: string[];
   killedAt: string;
   statuses: string[];
 }): Check[] {
@@ -326,8 +325,6 @@ function runChecks(input: {
   const rawRunsAfter = stepRunsOf(allTaskIds);
   const runsAfterById = new Map(rawRunsAfter.map((run) => [run.runId, run]));
   const killedAtMs = Date.parse(input.killedAt);
-  // A step run that started before the kill and never recorded an end was cut
-  // off by the kill, so it is closed at the kill time for the timing checks.
   const runsAfter: StepRun[] = rawRunsAfter.map((run) => ({
     ...run,
     endedAt:
@@ -355,7 +352,7 @@ function runChecks(input: {
       (stepCountsAfter.get(taskId) ?? 0) ===
       (input.stepCountsBeforeKill.get(taskId) ?? 0),
   );
-  const resumedAfterRestart = allTaskIds.every((taskId) =>
+  const resumedAfterRestart = input.unfinishedAtKill.every((taskId) =>
     runsAfter.some(
       (run) => run.taskId === taskId && Date.parse(run.startedAt) > killedAtMs,
     ),
@@ -398,9 +395,9 @@ function runChecks(input: {
       detail: `before=${JSON.stringify([...input.stepCountsBeforeKill])} after=${JSON.stringify([...stepCountsAfter])}`,
     },
     {
-      name: "each task continued after restart",
+      name: "each task with steps left at the kill continued after restart",
       passed: resumedAfterRestart,
-      detail: `killedAt=${input.killedAt}`,
+      detail: `killedAt=${input.killedAt} unfinishedAtKill=${JSON.stringify(input.unfinishedAtKill)}`,
     },
     {
       name: "the two tasks of one employee never ran at the same time",
@@ -424,13 +421,23 @@ function runChecks(input: {
   ];
 }
 
+function unfinishedTaskIdsOf(taskIds: string[]): string[] {
+  const rows = readD1(
+    `SELECT s.task_id AS taskId, count(DISTINCT s.id) AS total, count(DISTINCT CASE WHEN r.ended_at IS NOT NULL THEN s.id END) AS done FROM task_steps s LEFT JOIN task_step_runs r ON r.task_step_id = s.id AND r.tenant_id = s.tenant_id WHERE s.task_id IN (${quoteList(taskIds)}) GROUP BY s.task_id`,
+  );
+  return rows
+    .filter((row) => Number(row.done) < Number(row.total))
+    .map((row) => String(row.taskId));
+}
+
 async function main(): Promise<void> {
   const password = requiredEnv("SEED_PASSWORD");
   const logDirectory = mkdtempSync(join(tmpdir(), "employee-runner-check-"));
   const logPath = join(logDirectory, "wrangler-dev.log");
   let server = startServer(logPath);
   try {
-    ensureSecondEmployee();
+    ensureCheckEmployee(FIRST_EMPLOYEE_ID, "AI employee 1");
+    ensureCheckEmployee(SECOND_EMPLOYEE_ID, "AI employee 2");
     await waitForServer(password);
     let cookie = await login(password);
     const firstEmployeeTaskId = await createTask(
@@ -454,6 +461,7 @@ async function main(): Promise<void> {
       (run) => run.endedAt !== null,
     );
     const stepCountsBeforeKill = stepCountsOf(allTaskIds);
+    const unfinishedAtKill = unfinishedTaskIdsOf(allTaskIds);
     const killedAt = new Date().toISOString();
     stopServer(server);
     await sleep(2000);
@@ -472,6 +480,7 @@ async function main(): Promise<void> {
       runningStepsBeforeKill,
       finishedRunsBeforeKill,
       stepCountsBeforeKill,
+      unfinishedAtKill,
       killedAt,
       statuses,
     });
