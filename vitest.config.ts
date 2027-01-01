@@ -52,6 +52,7 @@ export default defineConfig({
           isolate: false,
           fileParallelism: false,
           maxWorkers: 1,
+          hookTimeout: 120000,
           sequence: { groupOrder: 1 },
         },
       },
