@@ -26,6 +26,7 @@ import {
 import {
   type EmployeeRunnerDependencies,
   runEmployeeLoop,
+  WORKSPACE_FILES_SNAPSHOT_COMMAND,
   WORKSPACE_SNAPSHOT_COMMAND,
 } from "./employeeRunnerLoop";
 import { InProcessRunnerGateway } from "./inProcessRunnerGateway";
@@ -775,8 +776,10 @@ class RecordingWorkspaceFactory implements TaskWorkspaceFactory {
   public readonly createdFor: string[] = [];
   public readonly openedFor: string[] = [];
   public readonly removedFor: string[] = [];
+  public readonly restoredFiles: { path: string; content: string }[] = [];
   public readonly openReturnsNull: boolean;
   public readonly savedBaselineSnapshot: string | null;
+  public readonly savedWorkspaceSnapshot: string | null;
   public readonly currentSnapshot: string | null;
   private workspace: TaskWorkspace | null = null;
 
@@ -784,11 +787,14 @@ class RecordingWorkspaceFactory implements TaskWorkspaceFactory {
     options: {
       openReturnsNull?: boolean;
       savedBaselineSnapshot?: string | null;
+      savedWorkspaceSnapshot?: string | null;
       currentSnapshot?: string | null;
     } = {},
   ) {
     this.openReturnsNull = options.openReturnsNull ?? false;
     this.savedBaselineSnapshot = options.savedBaselineSnapshot ?? "snapshot-0";
+    this.savedWorkspaceSnapshot =
+      options.savedWorkspaceSnapshot ?? JSON.stringify({ files: [] });
     this.currentSnapshot = options.currentSnapshot ?? null;
   }
 
@@ -819,6 +825,12 @@ class RecordingWorkspaceFactory implements TaskWorkspaceFactory {
             output: this.currentSnapshot ?? `snapshot-${snapshots}`,
           };
         }
+        if (sameCommand(argv, WORKSPACE_FILES_SNAPSHOT_COMMAND)) {
+          return {
+            exitCode: 0,
+            output: JSON.stringify({ files: [] }),
+          };
+        }
         return { exitCode: 0, output: "check output" };
       },
       remove: async () => {
@@ -827,11 +839,13 @@ class RecordingWorkspaceFactory implements TaskWorkspaceFactory {
       readFile: async () => {
         throw new Error("not used by this test");
       },
-      writeFile: async () => {
-        throw new Error("not used by this test");
+      writeFile: async (path, content) => {
+        this.restoredFiles.push({ path, content });
       },
       readBaselineSnapshot: async () => this.savedBaselineSnapshot,
       saveBaselineSnapshot: async () => undefined,
+      readWorkspaceSnapshot: async () => this.savedWorkspaceSnapshot,
+      saveWorkspaceSnapshot: async () => undefined,
     };
   }
 }
@@ -958,6 +972,9 @@ describe("runEmployeeLoop engineer workspace", () => {
     );
     const workspaces = new RecordingWorkspaceFactory({
       openReturnsNull: true,
+      savedWorkspaceSnapshot: JSON.stringify({
+        files: [{ path: "result.txt", content: "completed" }],
+      }),
     });
 
     const outcome = await runEmployeeLoop(
@@ -970,6 +987,9 @@ describe("runEmployeeLoop engineer workspace", () => {
     expect(world.calls.filter((call) => call.purpose === "work")).toHaveLength(
       0,
     );
+    expect(workspaces.restoredFiles).toEqual([
+      { path: "result.txt", content: "completed" },
+    ]);
   });
 
   it("delivers from the stored check result when the workspace is lost after checks pass", async () => {

@@ -5,7 +5,8 @@
   "compatibility_date": "2026-12-01",
   "tsconfig": "./tsconfig.worker.json",
   "vars": {
-    "APP_ORIGIN": "https://demo-ai-employee.example.test"
+    "APP_ORIGIN": "https://demo-ai-employee.example.test",
+    "EMPLOYEE_RUNNER_WAKE_ENABLED": "false"
   },
   "assets": {
     "directory": "./dist/web",
@@ -62,7 +63,8 @@
       "compatibility_date": "2026-12-01",
       "tsconfig": "./tsconfig.worker.json",
       "vars": {
-        "APP_ORIGIN": "NOT_PROVISIONED"
+        "APP_ORIGIN": "NOT_PROVISIONED",
+        "EMPLOYEE_RUNNER_WAKE_ENABLED": "false"
       },
       "assets": {
         "directory": "./dist/web",
@@ -119,7 +121,8 @@
       "compatibility_date": "2026-12-01",
       "tsconfig": "./tsconfig.worker.json",
       "vars": {
-        "APP_ORIGIN": "NOT_PROVISIONED"
+        "APP_ORIGIN": "NOT_PROVISIONED",
+        "EMPLOYEE_RUNNER_WAKE_ENABLED": "false"
       },
       "assets": {
         "directory": "./dist/web",

@@ -189,11 +189,21 @@ async function workOnTask(
         : await deps.workspaces.create(claimedTask.id);
       if (workspace === null) {
         workspace = await deps.workspaces.create(claimedTask.id);
-        baselineSnapshot = await snapshotOf(workspace);
-        await workspace.saveBaselineSnapshot(baselineSnapshot);
+        const durableWorkspaceSnapshot = await readWorkspaceSnapshot(workspace);
+        if (durableWorkspaceSnapshot !== null) {
+          await restoreWorkspaceSnapshot(workspace, durableWorkspaceSnapshot);
+          baselineSnapshot = await workspace.readBaselineSnapshot();
+          if (baselineSnapshot === null) {
+            baselineSnapshot = await snapshotOf(workspace);
+            await workspace.saveBaselineSnapshot(baselineSnapshot);
+          }
+        } else {
+          baselineSnapshot = await snapshotOf(workspace);
+          await workspace.saveBaselineSnapshot(baselineSnapshot);
+        }
         steps = await deps.gateway.listSteps(tenantId, claimedTask.id);
         const checkStep = steps.find((step) => step.kind === "check");
-        if (checkStep?.status !== "done") {
+        if (durableWorkspaceSnapshot === null && checkStep?.status !== "done") {
           await deps.gateway.reopenTaskSteps({
             tenantId,
             taskId: claimedTask.id,
@@ -285,6 +295,9 @@ async function workOnTask(
           error: null,
           usages: execution.usages,
         });
+        if (pipeline.kind === "engineer" && workspace !== null) {
+          await saveWorkspaceSnapshot(workspace);
+        }
         await deps.gateway.reopenTaskSteps({
           tenantId,
           taskId: current.id,
@@ -308,6 +321,9 @@ async function workOnTask(
           error: null,
           usages: execution.usages,
         });
+        if (pipeline.kind === "engineer" && workspace !== null) {
+          await saveWorkspaceSnapshot(workspace);
+        }
         await deps.gateway.reopenTaskSteps({
           tenantId,
           taskId: current.id,
@@ -328,6 +344,9 @@ async function workOnTask(
         error: null,
         usages: execution.usages,
       });
+      if (pipeline.kind === "engineer" && workspace !== null) {
+        await saveWorkspaceSnapshot(workspace);
+      }
       if (step.kind === "deliver") {
         await workspace?.remove();
         return "delivered";
@@ -843,6 +862,18 @@ export const WORKSPACE_SNAPSHOT_COMMAND = [
   "find . -path ./node_modules -prune -o -type f -exec sha256sum {} + | sort",
 ] as const;
 
+export const WORKSPACE_FILES_SNAPSHOT_COMMAND = [
+  "node",
+  "-e",
+  "const fs=require('node:fs');const path=require('node:path');const root=process.cwd();const files=[];function visit(directory){for(const entry of fs.readdirSync(directory,{withFileTypes:true})){if(entry.name==='node_modules')continue;const full=path.join(directory,entry.name);if(entry.isDirectory())visit(full);else if(entry.isFile())files.push({path:path.relative(root,full),content:fs.readFileSync(full,'utf8')});}}visit(root);process.stdout.write(JSON.stringify({files}));",
+] as const;
+
+type WorkspaceSnapshot = { files: { path: string; content: string }[] };
+type SnapshotWorkspace = TaskWorkspace & {
+  readWorkspaceSnapshot?: () => Promise<string | null>;
+  saveWorkspaceSnapshot?: (snapshot: string) => Promise<void>;
+};
+
 async function snapshotOf(workspace: TaskWorkspace): Promise<string> {
   const snapshot = await workspace.run(WORKSPACE_SNAPSHOT_COMMAND);
   if (snapshot.exitCode !== 0) {
@@ -851,6 +882,38 @@ async function snapshotOf(workspace: TaskWorkspace): Promise<string> {
     );
   }
   return snapshot.output;
+}
+
+async function readWorkspaceSnapshot(
+  workspace: TaskWorkspace,
+): Promise<WorkspaceSnapshot | null> {
+  const snapshot = await (
+    workspace as SnapshotWorkspace
+  ).readWorkspaceSnapshot?.();
+  return snapshot === undefined || snapshot === null
+    ? null
+    : (JSON.parse(snapshot) as WorkspaceSnapshot);
+}
+
+async function saveWorkspaceSnapshot(workspace: TaskWorkspace): Promise<void> {
+  const save = (workspace as SnapshotWorkspace).saveWorkspaceSnapshot;
+  if (!save) return;
+  const snapshot = await workspace.run(WORKSPACE_FILES_SNAPSHOT_COMMAND);
+  if (snapshot.exitCode !== 0) {
+    throw new Error(
+      `作業の場所のファイルを保存できません: ${snapshot.output.slice(-500)}`,
+    );
+  }
+  await save(snapshot.output);
+}
+
+async function restoreWorkspaceSnapshot(
+  workspace: TaskWorkspace,
+  snapshot: WorkspaceSnapshot,
+): Promise<void> {
+  for (const file of snapshot.files) {
+    await workspace.writeFile(file.path, file.content);
+  }
 }
 
 async function mutationReviewOf(

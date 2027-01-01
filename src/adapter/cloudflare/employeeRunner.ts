@@ -24,6 +24,8 @@ import {
 
 const IDENTITY_KEY = "employee";
 const BASELINE_KEY_PREFIX = "baseline:";
+const WORKSPACE_SNAPSHOT_KEY_PREFIX = "workspaceSnapshot:";
+const MAX_DURABLE_OBJECT_VALUE_BYTES = 128 * 1024;
 const WAKE_REQUESTED_KEY = "wakeRequested";
 const SCRIPTED_WORK_DELAY_MS_DEFAULT = 0;
 const SCRIPTED_OUTPUT_PATH = "scripted-output.txt";
@@ -143,8 +145,25 @@ export class EmployeeRunner extends DurableObject<RunnerBindings> {
       write: async (taskId, snapshot) => {
         await this.ctx.storage.put(BASELINE_KEY_PREFIX + taskId, snapshot);
       },
+      readWorkspaceSnapshot: async (taskId) =>
+        (await this.ctx.storage.get<string>(
+          WORKSPACE_SNAPSHOT_KEY_PREFIX + taskId,
+        )) ?? null,
+      writeWorkspaceSnapshot: async (taskId, snapshot) => {
+        const bytes = new TextEncoder().encode(snapshot).byteLength;
+        if (bytes > MAX_DURABLE_OBJECT_VALUE_BYTES) {
+          throw new Error(
+            `作業場所のスナップショットが Durable Object の値の上限を超えています: ${bytes} bytes > ${MAX_DURABLE_OBJECT_VALUE_BYTES} bytes`,
+          );
+        }
+        await this.ctx.storage.put(
+          WORKSPACE_SNAPSHOT_KEY_PREFIX + taskId,
+          snapshot,
+        );
+      },
       delete: async (taskId) => {
         await this.ctx.storage.delete(BASELINE_KEY_PREFIX + taskId);
+        await this.ctx.storage.delete(WORKSPACE_SNAPSHOT_KEY_PREFIX + taskId);
       },
     };
   }

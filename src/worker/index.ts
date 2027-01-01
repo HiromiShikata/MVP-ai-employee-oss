@@ -63,6 +63,7 @@ export interface Env {
   OPERATOR_EMAIL?: string;
   TWO_FACTOR_SECRET_KEY?: string;
   RUNNER_TOKEN?: string;
+  EMPLOYEE_RUNNER_WAKE_ENABLED?: string;
 }
 
 export function dependenciesOf(env: Env, origin: string): Dependencies {
@@ -221,7 +222,10 @@ export default {
   },
   async scheduled(controller: ScheduledController, env: Env): Promise<void> {
     if (controller.cron === EMPLOYEE_RUNNER_SWEEP_CRON) {
-      if (env.EMPLOYEE_RUNNER !== undefined) {
+      if (
+        env.EMPLOYEE_RUNNER !== undefined &&
+        env.EMPLOYEE_RUNNER_WAKE_ENABLED === "true"
+      ) {
         await runEmployeeRunnerSweep({
           ...env,
           EMPLOYEE_RUNNER: env.EMPLOYEE_RUNNER,

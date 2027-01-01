@@ -17,6 +17,8 @@ export interface TaskWorkspaceSandbox {
 export interface TaskBaselineStore {
   read(taskId: string): Promise<string | null>;
   write(taskId: string, snapshot: string): Promise<void>;
+  readWorkspaceSnapshot?(taskId: string): Promise<string | null>;
+  writeWorkspaceSnapshot?(taskId: string, snapshot: string): Promise<void>;
   delete(taskId: string): Promise<void>;
 }
 
@@ -52,6 +54,20 @@ class ContainerTaskWorkspace implements TaskWorkspace {
 
   public saveBaselineSnapshot(snapshot: string): Promise<void> {
     return this.baselines.write(this.taskId, snapshot);
+  }
+
+  public readWorkspaceSnapshot(): Promise<string | null> {
+    return (
+      this.baselines.readWorkspaceSnapshot?.(this.taskId) ??
+      Promise.resolve(null)
+    );
+  }
+
+  public saveWorkspaceSnapshot(snapshot: string): Promise<void> {
+    return (
+      this.baselines.writeWorkspaceSnapshot?.(this.taskId, snapshot) ??
+      Promise.resolve()
+    );
   }
 
   public async remove(): Promise<void> {
