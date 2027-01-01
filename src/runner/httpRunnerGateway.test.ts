@@ -133,6 +133,12 @@ describe("HttpRunnerGateway against the runner route", () => {
             return { exitCode: 0, output: "" };
           },
           remove: async () => undefined,
+          readFile: async () => {
+            throw new Error("not used by this test");
+          },
+          writeFile: async () => {
+            throw new Error("not used by this test");
+          },
           readBaselineSnapshot: async () => null,
           saveBaselineSnapshot: async () => undefined,
         }),

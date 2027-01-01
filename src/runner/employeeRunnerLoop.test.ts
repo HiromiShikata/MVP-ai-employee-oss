@@ -163,6 +163,12 @@ function buildWorld(
               output: "check output",
             },
       remove: async () => undefined,
+      readFile: async () => {
+        throw new Error("not used by this test");
+      },
+      writeFile: async () => {
+        throw new Error("not used by this test");
+      },
       readBaselineSnapshot: async () => null,
       saveBaselineSnapshot: async () => undefined,
     };
@@ -596,6 +602,10 @@ describe("runEmployeeLoop", () => {
           };
         },
         remove: async () => undefined,
+        readFile: async (relativePath: string) =>
+          readFileSync(join(directory, relativePath), "utf8"),
+        writeFile: async (relativePath: string, content: string) =>
+          writeFileSync(join(directory, relativePath), content),
         readBaselineSnapshot: async () => null,
         saveBaselineSnapshot: async () => undefined,
       };
@@ -813,6 +823,12 @@ class RecordingWorkspaceFactory implements TaskWorkspaceFactory {
       },
       remove: async () => {
         this.removedFor.push(taskId);
+      },
+      readFile: async () => {
+        throw new Error("not used by this test");
+      },
+      writeFile: async () => {
+        throw new Error("not used by this test");
       },
       readBaselineSnapshot: async () => this.savedBaselineSnapshot,
       saveBaselineSnapshot: async () => undefined,
@@ -1230,6 +1246,12 @@ describe("runEmployeeLoop engineer workspace", () => {
       },
       remove: async () => {
         removedFor.push(taskId);
+      },
+      readFile: async () => {
+        throw new Error("not used by this test");
+      },
+      writeFile: async () => {
+        throw new Error("not used by this test");
       },
       readBaselineSnapshot: async () => null,
       saveBaselineSnapshot: async () => undefined,

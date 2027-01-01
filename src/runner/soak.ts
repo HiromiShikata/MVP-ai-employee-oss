@@ -198,6 +198,12 @@ async function runSoak(
     directory: "/simulated/workspace",
     run: async (argv: readonly string[]) =>
       simulatedCommandResultOf(argv, WORKSPACE_SNAPSHOT_COMMAND, workCalls),
+    readFile: async () => {
+      throw new Error("not used by this test");
+    },
+    writeFile: async () => {
+      throw new Error("not used by this test");
+    },
     readBaselineSnapshot: async () => null,
     saveBaselineSnapshot: async () => undefined,
     remove: async () => undefined,

@@ -163,6 +163,25 @@ describe("taskCreate", () => {
     ]);
   });
 
+  it("wakes the employee runner of the employee once the task is saved", async () => {
+    const state = stateCreate();
+    const wakes: { tenantId: string; employeeId: string }[] = [];
+    const deps = {
+      ...taskTestDependenciesCreate(state, { now, ids: ["task-1"] }),
+      employeeRunnerWaker: {
+        wake: async (tenantId: string, employeeId: string) => {
+          wakes.push({ tenantId, employeeId });
+        },
+      },
+    };
+    const owner = actorCreate("owner", "t1", { isOwner: true });
+
+    await taskCreate(deps, inputCreate(owner));
+
+    expect(state.tasks.map((task) => task.id)).toEqual(["task-1"]);
+    expect(wakes).toEqual([{ tenantId: "t1", employeeId: "emp-1" }]);
+  });
+
   it("accepts a member with task_request who can see the department", async () => {
     const state = stateCreate();
     const deps = taskTestDependenciesCreate(state, { now, ids: ["task-1"] });

@@ -71,21 +71,26 @@ function modelPriceOf(
   };
 }
 
-export function employeeAiPricesOf(
-  path: string,
+export function employeeAiPricesOfText(
+  text: string,
+  label: string,
 ): Record<string, EmployeeAiPrice> {
-  const file: unknown = JSON.parse(readFileSync(path, "utf8"));
+  const file: unknown = JSON.parse(text);
   if (!isRecord(file) || !isRecord(file.models)) {
-    throw new Error(
-      `価格ファイル ${path} の models がオブジェクトではありません`,
-    );
+    throw new Error(`価格 ${label} の models がオブジェクトではありません`);
   }
   return Object.fromEntries(
     Object.entries(file.models).map(([model, value]) => [
       model,
-      modelPriceOf(path, model, value),
+      modelPriceOf(label, model, value),
     ]),
   );
+}
+
+export function employeeAiPricesOf(
+  path: string,
+): Record<string, EmployeeAiPrice> {
+  return employeeAiPricesOfText(readFileSync(path, "utf8"), path);
 }
 
 export function flatPricesOf(

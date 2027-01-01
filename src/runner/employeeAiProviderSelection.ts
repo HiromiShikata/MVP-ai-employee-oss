@@ -1,4 +1,5 @@
-export type EmployeeAiProvider = "openai" | "anthropic" | "codex" | "none";
+export type EmployeeAiProvider =
+  "openai" | "anthropic" | "codex" | "scripted" | "none";
 
 export function selectEmployeeAiProvider(env: {
   ENVIRONMENT?: string;
@@ -13,6 +14,8 @@ export function selectEmployeeAiProvider(env: {
       return env.ANTHROPIC_API_KEY ? "anthropic" : "none";
     case "codex":
       return env.ENVIRONMENT === "local" ? "codex" : "none";
+    case "scripted":
+      return env.ENVIRONMENT === "local" ? "scripted" : "none";
     default:
       return "none";
   }

@@ -368,6 +368,9 @@ async function runOne(
       const wrapped: TaskWorkspace = {
         directory: inner.directory,
         run: (argv) => inner.run(argv),
+        readFile: (relativePath) => inner.readFile(relativePath),
+        writeFile: (relativePath, content) =>
+          inner.writeFile(relativePath, content),
         readBaselineSnapshot: () => inner.readBaselineSnapshot(),
         saveBaselineSnapshot: (snapshot) =>
           inner.saveBaselineSnapshot(snapshot),

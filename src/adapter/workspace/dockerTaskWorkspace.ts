@@ -59,6 +59,14 @@ class DockerTaskWorkspace implements TaskWorkspace {
     ]);
   }
 
+  public async readFile(relativePath: string): Promise<string> {
+    return readFileSync(join(this.directory, relativePath), "utf8");
+  }
+
+  public async writeFile(relativePath: string, content: string): Promise<void> {
+    writeFileSync(join(this.directory, relativePath), content);
+  }
+
   public async readBaselineSnapshot(): Promise<string | null> {
     const baselinePath = `${this.directory}.baseline`;
     if (!existsSync(baselinePath)) {

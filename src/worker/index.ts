@@ -1,3 +1,6 @@
+import type { EmployeeRunner } from "../adapter/cloudflare/employeeRunner";
+import { employeeRunnerWakerOf } from "../adapter/cloudflare/runnerRuntime";
+import type { TaskContainer } from "../adapter/cloudflare/taskContainer";
 import { responseError, responseJson } from "../adapter/endpoint/rest/response";
 import { routePatternOf, routeRequest } from "../adapter/endpoint/rest/router";
 import { handleRunnerRoute } from "../adapter/endpoint/rest/routes/runnerRoutes";
@@ -5,9 +8,7 @@ import {
   operatorMailSenderOf,
   reportUnhandledError,
 } from "../adapter/error-report/reportUnhandledError";
-import { AwsSesMailer } from "../adapter/mail/awsSesMailer";
-import { ConsoleMailer } from "../adapter/mail/consoleMailer";
-import { UnavailableMailer } from "../adapter/mail/unavailableMailer";
+import { mailerOf } from "../adapter/mail/mailerOf";
 import { D1AuditLogRepository } from "../adapter/repository/d1/d1AuditLogRepository";
 import { D1CustomerConsultationInboxRepository } from "../adapter/repository/d1/d1CustomerConsultationInboxRepository";
 import { D1CustomerConsultationRepository } from "../adapter/repository/d1/d1CustomerConsultationRepository";
@@ -42,7 +43,6 @@ import { D1UserNotificationRepository } from "../adapter/repository/d1/d1UserNot
 import { D1UserRepository } from "../adapter/repository/d1/d1UserRepository";
 import { WebCryptoTwoFactorSecretSealer } from "../adapter/twoFactorSecretSealer";
 import { DomainError } from "../domain/entity/domainError";
-import type { Mailer } from "../domain/usecase/adapter-interface/mailer";
 import type { Dependencies } from "../domain/usecase/dependencies";
 import { employeeWorkExpiredDelete } from "../domain/usecase/employeeContractUseCase";
 
@@ -50,6 +50,8 @@ export interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
   FILES: R2Bucket;
+  EMPLOYEE_RUNNER?: DurableObjectNamespace<EmployeeRunner>;
+  TASK_CONTAINER?: DurableObjectNamespace<TaskContainer>;
   ENVIRONMENT?: string;
   AWS_SES_REGION?: string;
   AWS_ACCESS_KEY_ID?: string;
@@ -58,28 +60,6 @@ export interface Env {
   OPERATOR_EMAIL?: string;
   TWO_FACTOR_SECRET_KEY?: string;
   RUNNER_TOKEN?: string;
-}
-
-function mailerOf(
-  env: Env,
-): Mailer &
-  import("../domain/usecase/adapter-interface/operatorNoticeMailer").OperatorNoticeMailer {
-  if (
-    env.AWS_SES_REGION &&
-    env.AWS_ACCESS_KEY_ID &&
-    env.AWS_SECRET_ACCESS_KEY &&
-    env.MAIL_FROM
-  ) {
-    return new AwsSesMailer(
-      env.AWS_SES_REGION,
-      env.AWS_ACCESS_KEY_ID,
-      env.AWS_SECRET_ACCESS_KEY,
-      env.MAIL_FROM,
-    );
-  }
-  return env.ENVIRONMENT === "local"
-    ? new ConsoleMailer()
-    : new UnavailableMailer();
 }
 
 export function dependenciesOf(env: Env, origin: string): Dependencies {
@@ -141,6 +121,9 @@ export function dependenciesOf(env: Env, origin: string): Dependencies {
     operatorOccupations: new D1OperatorOccupationRepository(env.DB),
     operatorCosts: new D1OperatorCostRepository(env.DB),
     taskRunner,
+    employeeRunnerWaker: env.EMPLOYEE_RUNNER
+      ? employeeRunnerWakerOf({ ...env, EMPLOYEE_RUNNER: env.EMPLOYEE_RUNNER })
+      : undefined,
   };
 }
 

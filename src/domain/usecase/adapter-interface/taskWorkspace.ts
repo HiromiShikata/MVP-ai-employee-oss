@@ -6,6 +6,8 @@ export type TaskWorkspaceCommandResult = {
 export interface TaskWorkspace {
   readonly directory: string;
   run(argv: readonly string[]): Promise<TaskWorkspaceCommandResult>;
+  readFile(relativePath: string): Promise<string>;
+  writeFile(relativePath: string, content: string): Promise<void>;
   readBaselineSnapshot(): Promise<string | null>;
   saveBaselineSnapshot(snapshot: string): Promise<void>;
   remove(): Promise<void>;

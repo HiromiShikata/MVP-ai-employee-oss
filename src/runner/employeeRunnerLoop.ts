@@ -1,5 +1,3 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import type {
   EmployeeAiModelName,
   EmployeeAiPurpose,
@@ -860,8 +858,7 @@ async function mutationReviewOf(
   checkCommand: readonly string[],
   mutation: MutationCheck,
 ): Promise<CheckedReview> {
-  const path = join(workspace.directory, mutation.file);
-  const original = readFileSync(path, "utf8");
+  const original = await workspace.readFile(mutation.file);
   if (!original.includes(mutation.find)) {
     return {
       reviewer: "mutation-check",
@@ -874,7 +871,10 @@ async function mutationReviewOf(
       ],
     };
   }
-  writeFileSync(path, original.replace(mutation.find, mutation.replace));
+  await workspace.writeFile(
+    mutation.file,
+    original.replace(mutation.find, mutation.replace),
+  );
   try {
     const broken = await workspace.run(checkCommand);
     const caught = broken.exitCode !== 0;
@@ -891,7 +891,7 @@ async function mutationReviewOf(
           ],
     };
   } finally {
-    writeFileSync(path, original);
+    await workspace.writeFile(mutation.file, original);
   }
 }
 

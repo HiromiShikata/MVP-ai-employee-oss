@@ -14,7 +14,7 @@ describe("selectEmployeeAiProvider", () => {
     const cases: {
       name: string;
       env: Environment;
-      expected: "openai" | "anthropic" | "codex" | "none";
+      expected: "openai" | "anthropic" | "codex" | "scripted" | "none";
     }[] = [
       {
         name: "everything unset selects none",
@@ -29,6 +29,16 @@ describe("selectEmployeeAiProvider", () => {
       {
         name: "ENVIRONMENT unset with keys set and no provider selects none",
         env: { OPENAI_API_KEY: "sk-test" },
+        expected: "none",
+      },
+      {
+        name: "scripted selects scripted only on ENVIRONMENT=local",
+        env: { ENVIRONMENT: "local", EMPLOYEE_AI_PROVIDER: "scripted" },
+        expected: "scripted",
+      },
+      {
+        name: "scripted outside local selects none",
+        env: { EMPLOYEE_AI_PROVIDER: "scripted" },
         expected: "none",
       },
       {

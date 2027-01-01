@@ -5,7 +5,12 @@ import type { OrganizationRepository } from "./adapter-interface/repository/orga
 import type { TaskRepository } from "./adapter-interface/repository/taskRepository";
 import type { UserRepository } from "./adapter-interface/repository/userRepository";
 
+export type EmployeeRunnerWaker = {
+  wake(tenantId: string, employeeId: string): Promise<void>;
+};
+
 export type TaskDependencies = {
+  employeeRunnerWaker?: EmployeeRunnerWaker;
   tasks: TaskRepository;
   customerConsultations: CustomerConsultationRepository;
   employees: Pick<EmployeeRepository, "occupationTaskTypeIds">;

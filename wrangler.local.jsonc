@@ -1,9 +1,14 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "mvp-ai-employee",
-  "main": "src/worker/index.ts",
+  "main": "src/worker/workerEntry.ts",
   "compatibility_date": "2026-12-01",
-  "vars": { "APP_ORIGIN": "http://localhost:8787" },
+  "tsconfig": "./tsconfig.worker.json",
+  "vars": {
+    "APP_ORIGIN": "http://localhost:8787",
+    "EMPLOYEE_AI_PROVIDER": "scripted",
+    "RUNNER_PIPELINES_JSON": "[{\"kind\":\"engineer\",\"taskTypeId\":\"seed-task-fix\",\"checkCommand\":[\"sh\",\"-c\",\"test -f scripted-output.txt\"]}]"
+  },
   "assets": {
     "directory": "./dist/web",
     "not_found_handling": "single-page-application",
@@ -21,5 +26,32 @@
       "binding": "FILES",
       "bucket_name": "mvp-ai-employee-files"
     }
-  ]
+  ],
+  "containers": [
+    {
+      "name": "task-container",
+      "class_name": "TaskContainer",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "base": {
+          "dockerfile": "container/Dockerfile",
+          "build_context": "."
+        }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "EMPLOYEE_RUNNER", "class_name": "EmployeeRunner" },
+      { "name": "TASK_CONTAINER", "class_name": "TaskContainer" }
+    ]
+  },
+  "exports": {
+    "EmployeeRunner": { "type": "durable-object", "storage": "sqlite" },
+    "TaskContainer": {
+      "type": "durable-object",
+      "storage": "sqlite",
+      "container": "task-container"
+    }
+  }
 }
