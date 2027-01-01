@@ -178,6 +178,16 @@ async function workOnTask(
         planRevisionTask(deps, tenantId, claimedTask, revision, planningUsages),
     );
     if (planned === null) return "held";
+    const currentAfterRevisionPlan = await deps.gateway.findTask(
+      tenantId,
+      claimedTask.id,
+    );
+    if (!currentAfterRevisionPlan) {
+      throw new Error(`仕事が見つかりません: ${claimedTask.id}`);
+    }
+    if (currentAfterRevisionPlan.status !== "working") {
+      return "held";
+    }
     const reason = operatorConsultationReasonOf({
       stepRunFailures: 0,
       checkFailures: 0,

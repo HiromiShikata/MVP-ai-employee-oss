@@ -88,6 +88,7 @@ export interface Env {
   ANTHROPIC_BASE_URL?: string;
   EMPLOYEE_AI_PRICES?: string;
   CHAT_ENABLED?: string;
+  TASK_REVISION_ENABLED?: string;
 }
 
 function mailerOf(
@@ -137,6 +138,7 @@ export function dependenciesOf(env: Env, origin: string): Dependencies {
     userNotifications: new D1UserNotificationRepository(env.DB),
     mailer: mailerOf(env),
     origin,
+    taskRevisionEnabled: env.TASK_REVISION_ENABLED === "true",
     now: () => new Date(),
     files: env.FILES,
     operatorEmail: env.OPERATOR_EMAIL ?? null,

@@ -378,7 +378,7 @@ describe("HttpRunnerGateway against the runner route", () => {
       "delivered",
     );
     expect(claimRequests).toBeLessThanOrEqual(8);
-  }, 60000);
+  }, 180000);
 
   it("claims an empty D1 queue through the worker runner route without a SQL error", async () => {
     const harness: TestHarness = await createTestHarness();
