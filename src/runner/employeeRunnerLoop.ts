@@ -56,6 +56,11 @@ export type EmployeeRunnerDependencies = {
   pipelines: readonly TaskPipeline[];
   now: () => Date;
   log: (line: string) => void;
+  /**
+   * Archive the workspace at each passed check so a later revision can restore it.
+   * Off unless the task revision feature is enabled, so normal checks do not archive.
+   */
+  archiveWorkspaces?: boolean;
 };
 
 export type EmployeeRunOutcome = { delivered: string[]; held: string[] };
@@ -1054,9 +1059,10 @@ async function executeStep(input: {
       const answer = parseSupportAnswerReply(worked[worked.length - 1] ?? "{}");
       reviews.push(citationReviewOf(answer, pipeline.sources));
     }
-    const workspaceArchive = workspace
-      ? await workspaceArchiveOf(workspace)
-      : undefined;
+    const workspaceArchive =
+      workspace && deps.archiveWorkspaces === true
+        ? await workspaceArchiveOf(workspace)
+        : undefined;
     const output: CheckOutput = {
       passed: reviews.every((review) => review.passed),
       reviews,

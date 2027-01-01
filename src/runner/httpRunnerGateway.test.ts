@@ -355,6 +355,7 @@ describe("HttpRunnerGateway against the runner route", () => {
       ],
       now: () => new Date(timestamp),
       log: () => undefined,
+      archiveWorkspaces: true,
     };
     const outcome = await runEmployeeLoop(dependencies, {
       tenantId: "tenant-http",

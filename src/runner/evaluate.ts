@@ -405,6 +405,7 @@ async function runOne(
     pipelines: [pipelineOf(task, readme)],
     now: () => new Date(),
     log: (line) => console.error(`[${task.id}] ${line}`),
+    archiveWorkspaces: true,
   };
   const taskDirectory = join(runDirectory, task.id);
   mkdirSync(taskDirectory, { recursive: true });
