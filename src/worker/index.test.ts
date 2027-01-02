@@ -10,6 +10,7 @@ vi.mock("@/adapter/cloudflare/runnerRuntime", async () => {
 });
 
 import worker, {
+  dependenciesOf,
   EMPLOYEE_RUNNER_SWEEP_CRON,
   type Env,
   handleRequest,
@@ -151,6 +152,35 @@ describe("employee runner sweep schedule", () => {
         });
       } else {
         expect(runEmployeeRunnerSweep).not.toHaveBeenCalled();
+      }
+    },
+  );
+});
+
+describe("task creation employee runner wake", () => {
+  it.each([
+    { wakeEnabled: undefined, shouldWake: false },
+    { wakeEnabled: "false", shouldWake: false },
+    { wakeEnabled: "true", shouldWake: true },
+  ])(
+    "$wakeEnabled wires the task-creation wake only when EMPLOYEE_RUNNER_WAKE_ENABLED is true",
+    ({ wakeEnabled, shouldWake }) => {
+      const env = {
+        ...fakeEnv("asset"),
+        EMPLOYEE_RUNNER: {} as DurableObjectNamespace,
+        ...(wakeEnabled === undefined
+          ? {}
+          : { EMPLOYEE_RUNNER_WAKE_ENABLED: wakeEnabled }),
+      } as Env;
+
+      const waker = dependenciesOf(
+        env,
+        "https://example.test",
+      ).employeeRunnerWaker;
+      if (shouldWake) {
+        expect(waker).toEqual({ wake: expect.any(Function) });
+      } else {
+        expect(waker).toBeUndefined();
       }
     },
   );

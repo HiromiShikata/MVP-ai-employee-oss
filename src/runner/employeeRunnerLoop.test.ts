@@ -853,15 +853,21 @@ class RecordingWorkspaceFactory implements TaskWorkspaceFactory {
 class MethodSnapshotWorkspaceFactory implements TaskWorkspaceFactory {
   public readonly savedSnapshots: string[] = [];
   private readonly inner: RecordingWorkspaceFactory;
+  private readonly saveWorkspaceSnapshotError: Error | null;
 
-  public constructor(inner: RecordingWorkspaceFactory) {
+  public constructor(
+    inner: RecordingWorkspaceFactory,
+    saveWorkspaceSnapshotError: Error | null = null,
+  ) {
     this.inner = inner;
+    this.saveWorkspaceSnapshotError = saveWorkspaceSnapshotError;
   }
 
   public async create(taskId: string): Promise<TaskWorkspace> {
     return new MethodSnapshotWorkspace(
       await this.inner.create(taskId),
       this.savedSnapshots,
+      this.saveWorkspaceSnapshotError,
     );
   }
 
@@ -869,7 +875,11 @@ class MethodSnapshotWorkspaceFactory implements TaskWorkspaceFactory {
     const workspace = await this.inner.open(taskId);
     return workspace === null
       ? null
-      : new MethodSnapshotWorkspace(workspace, this.savedSnapshots);
+      : new MethodSnapshotWorkspace(
+          workspace,
+          this.savedSnapshots,
+          this.saveWorkspaceSnapshotError,
+        );
   }
 }
 
@@ -877,11 +887,17 @@ class MethodSnapshotWorkspace implements TaskWorkspace {
   public readonly directory: string;
   private readonly inner: TaskWorkspace;
   private readonly savedSnapshots: string[];
+  private readonly saveWorkspaceSnapshotError: Error | null;
 
-  public constructor(inner: TaskWorkspace, savedSnapshots: string[]) {
+  public constructor(
+    inner: TaskWorkspace,
+    savedSnapshots: string[],
+    saveWorkspaceSnapshotError: Error | null,
+  ) {
     this.directory = inner.directory;
     this.inner = inner;
     this.savedSnapshots = savedSnapshots;
+    this.saveWorkspaceSnapshotError = saveWorkspaceSnapshotError;
   }
 
   public run(argv: readonly string[]) {
@@ -913,6 +929,9 @@ class MethodSnapshotWorkspace implements TaskWorkspace {
   }
 
   public saveWorkspaceSnapshot(snapshot: string): Promise<void> {
+    if (this.saveWorkspaceSnapshotError !== null) {
+      return Promise.reject(this.saveWorkspaceSnapshotError);
+    }
     this.savedSnapshots.push(snapshot);
     return Promise.resolve();
   }
@@ -931,6 +950,39 @@ describe("runEmployeeLoop engineer workspace", () => {
 
     expect(outcome.delivered).toEqual(["task-1"]);
     expect(methodWorkspaces.savedSnapshots.length).toBeGreaterThan(0);
+  });
+
+  it("keeps the workspace and consults the operator after repeated snapshot save failures", async () => {
+    const world = buildWorld(["task-1"], {});
+    const workspaces = new RecordingWorkspaceFactory({
+      savedWorkspaceSnapshot: "durable-snapshot",
+    });
+    const methodWorkspaces = new MethodSnapshotWorkspaceFactory(
+      workspaces,
+      new Error("snapshot exceeds 128 KB"),
+    );
+
+    const outcome = await runEmployeeLoop(
+      { ...world.dependencies, workspaces: methodWorkspaces },
+      { tenantId, employeeId },
+    );
+
+    expect(outcome).toEqual({ delivered: [], held: ["task-1"] });
+    expect(workspaces.removedFor).toEqual([]);
+    expect(workspaces.savedWorkspaceSnapshot).toBe("durable-snapshot");
+    expect(await workspaces.open("task-1")).not.toBeNull();
+    expect(world.repository.consultations.map((item) => item.reason)).toEqual([
+      "repeatedStepFailure",
+    ]);
+    const workStep = [...world.repository.steps.values()].find(
+      (step) => step.taskId === "task-1" && step.kind === "work",
+    );
+    const failedRuns = await world.repository.listStepRuns(
+      tenantId,
+      workStep?.id ?? "",
+    );
+    expect(failedRuns).toHaveLength(3);
+    expect(failedRuns.every((run) => run.outcome === "failed")).toBe(true);
   });
 
   it("creates the workspace once for a first-time engineer task", async () => {
