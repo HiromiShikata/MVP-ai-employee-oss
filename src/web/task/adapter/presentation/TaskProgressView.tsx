@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,6 +10,10 @@ import {
 } from "../../../shared/adapter/presentation/StatusChip";
 import { durationLabel } from "../../../shared/domain/durationLabel";
 import type { TaskProgress, TaskStepState } from "../../../shared/domain/types";
+import {
+  formatDateTimeLocalAsJapanese,
+  parseJapaneseDateTime,
+} from "../../domain/asOfInput";
 
 const STEP_STATE: Record<
   TaskStepState,
@@ -30,6 +34,21 @@ export function TaskProgressView({
   onAsOfChange: (value: string) => void;
 }) {
   const asOfInputId = useId();
+  const [draft, setDraft] = useState(() => formatDateTimeLocalAsJapanese(asOf));
+  const [invalid, setInvalid] = useState(false);
+  useEffect(() => {
+    setDraft(formatDateTimeLocalAsJapanese(asOf));
+    setInvalid(false);
+  }, [asOf]);
+  const commitDraft = () => {
+    const result = parseJapaneseDateTime(draft);
+    if (result.kind === "invalid") {
+      setInvalid(true);
+      return;
+    }
+    setInvalid(false);
+    onAsOfChange(result.kind === "cleared" ? "" : result.value);
+  };
   return (
     <Card className="grid min-w-0 content-start gap-4 p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -50,10 +69,23 @@ export function TaskProgressView({
           </label>
           <Input
             id={asOfInputId}
-            type="datetime-local"
+            type="text"
+            placeholder="yyyy/mm/dd hh:mm"
             className="h-11 w-auto min-w-0 bg-surface text-base text-foreground"
-            value={asOf}
-            onChange={(event) => onAsOfChange(event.target.value)}
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setInvalid(false);
+            }}
+            onBlur={commitDraft}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                commitDraft();
+              }
+            }}
+            aria-invalid={invalid}
+            title={invalid ? "日時の形式" : undefined}
           />
         </div>
         {asOf ? (
@@ -64,6 +96,11 @@ export function TaskProgressView({
           >
             今に戻す
           </Button>
+        ) : null}
+        {invalid ? (
+          <span className="text-sm font-bold text-state-warning">
+            日時の形式
+          </span>
         ) : null}
         {asOf && progress ? (
           <span className="text-sm font-bold">

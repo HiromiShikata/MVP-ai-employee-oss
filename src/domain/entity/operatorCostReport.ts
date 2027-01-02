@@ -5,6 +5,7 @@ export type OperatorCostCauseTask = {
   taskId: string;
   taskTypeName: string | null;
   title: string | null;
+  createdAt: string;
   costYen: number;
 };
 

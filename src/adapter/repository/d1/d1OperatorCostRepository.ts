@@ -3,6 +3,7 @@ import type {
   OperatorAiUsageRow,
   OperatorCostRepository,
   OperatorEmployeeContractRow,
+  OperatorTaskRow,
 } from "../../../domain/usecase/adapter-interface/repository/operatorCostRepository";
 
 export class D1OperatorCostRepository implements OperatorCostRepository {
@@ -32,6 +33,7 @@ export class D1OperatorCostRepository implements OperatorCostRepository {
                 tasks.id AS taskId,
                 task_types.name AS taskTypeName,
                 tasks.title AS taskTitle,
+                tasks.created_at AS createdAt,
                 EXISTS (SELECT 1 FROM operator_consultations WHERE operator_consultations.task_id = tasks.id AND operator_consultations.tenant_id = tasks.tenant_id) AS consulted,
                 SUM(ai_usages.costYen) AS costYen
          FROM tasks
@@ -57,8 +59,46 @@ export class D1OperatorCostRepository implements OperatorCostRepository {
       .all<Omit<OperatorAiUsageRow, "consulted"> & { consulted: number }>();
     return rows.results.map((row) => ({
       ...row,
+      createdAt: new Date(row.createdAt).toISOString(),
       consulted: row.consulted === 1,
     }));
+  }
+
+  async findAiUsageTask(taskId: string): Promise<OperatorTaskRow | null> {
+    const row = await this.database
+      .prepare(
+        `SELECT tasks.id AS taskId,
+                tenants.name AS tenantName,
+                employees.name AS employeeName,
+                task_types.name AS taskTypeName,
+                tasks.title AS taskTitle,
+                tasks.created_at AS createdAt,
+                EXISTS (SELECT 1 FROM operator_consultations WHERE operator_consultations.task_id = tasks.id AND operator_consultations.tenant_id = tasks.tenant_id) AS consulted,
+                COALESCE((SELECT SUM(costYen) FROM (
+                  SELECT task_step_run_ai_usages.cost_yen AS costYen
+                  FROM task_step_run_ai_usages
+                  JOIN task_step_runs ON task_step_runs.id = task_step_run_ai_usages.task_step_run_id AND task_step_runs.tenant_id = task_step_run_ai_usages.tenant_id
+                  JOIN task_steps ON task_steps.id = task_step_runs.task_step_id AND task_steps.tenant_id = task_step_runs.tenant_id
+                  WHERE task_steps.task_id = tasks.id AND task_steps.tenant_id = tasks.tenant_id
+                  UNION ALL
+                  SELECT task_planning_ai_usages.cost_yen AS costYen
+                  FROM task_planning_ai_usages
+                  WHERE task_planning_ai_usages.task_id = tasks.id AND task_planning_ai_usages.tenant_id = tasks.tenant_id
+                )), 0) AS costYen
+         FROM tasks
+         JOIN tenants ON tenants.id = tasks.tenant_id
+         JOIN employees ON employees.id = tasks.employee_id AND employees.tenant_id = tasks.tenant_id
+         LEFT JOIN task_types ON task_types.id = tasks.task_type_id
+         WHERE tasks.id = ?`,
+      )
+      .bind(taskId)
+      .first<Omit<OperatorTaskRow, "consulted"> & { consulted: number }>();
+    if (!row) return null;
+    return {
+      ...row,
+      createdAt: new Date(row.createdAt).toISOString(),
+      consulted: row.consulted === 1,
+    };
   }
 
   async updateActiveContractSalary(

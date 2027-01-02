@@ -19,6 +19,25 @@ import {
   yenText,
 } from "../../domain/cost";
 
+const dateTimeFormatter = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+function dateTimeText(value: string): string {
+  const parts = Object.fromEntries(
+    dateTimeFormatter
+      .formatToParts(new Date(value))
+      .map((part) => [part.type, part.value]),
+  );
+  return `${parts.year}/${parts.month}/${parts.day} ${parts.hour}:${parts.minute}`;
+}
+
 export function OperatorEmployeeCostList({
   employees,
   pending,
@@ -122,11 +141,19 @@ export function OperatorEmployeeCostList({
             {employee.causeTasks.length > 0 ? (
               <ul className="grid gap-1 rounded-lg bg-background p-3 text-sm">
                 {employee.causeTasks.map((task) => (
-                  <li key={task.taskId} className="flex justify-between gap-3">
-                    <span className="min-w-0">
-                      {task.title ?? task.taskTypeName ?? "種類の指定なし"}
-                    </span>
-                    <span className="shrink-0">{yenText(task.costYen)}</span>
+                  <li key={task.taskId}>
+                    <a
+                      href={`/operator/tasks/${task.taskId}`}
+                      className="flex justify-between gap-3 rounded p-1 underline-offset-2 hover:underline"
+                    >
+                      <span className="min-w-0">
+                        {task.title ?? task.taskTypeName ?? "種類の指定なし"}
+                        <span className="ml-2 text-muted-foreground">
+                          {dateTimeText(task.createdAt)}
+                        </span>
+                      </span>
+                      <span className="shrink-0">{yenText(task.costYen)}</span>
+                    </a>
                   </li>
                 ))}
               </ul>
