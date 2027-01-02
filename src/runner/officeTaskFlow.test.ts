@@ -45,15 +45,24 @@ describe("workOnOfficeTask", () => {
     const pipeline = officeTaskPipelinesOf(OCCUPATION_CATALOG)[0];
     if (!pipeline) throw new Error("pipeline missing");
     const purposes: string[] = [];
+    const prompts: string[] = [];
+    let reviewCount = 0;
     const result = await workOnOfficeTask({
       gateway,
       tenantId: TENANT,
       task,
       pipeline,
-      ask: async ({ purpose }) => {
+      ask: async ({ purpose, prompt }) => {
         purposes.push(purpose);
+        prompts.push(prompt);
         if (purpose === "review") {
-          return JSON.stringify({ passed: true, problems: [] });
+          reviewCount += 1;
+          return reviewCount < 3
+            ? JSON.stringify({
+                passed: false,
+                problems: [`指摘 ${reviewCount}`],
+              })
+            : JSON.stringify({ passed: true, problems: [] });
         }
         return JSON.stringify({
           deliverable: "| 項目 | 値 |",
@@ -62,7 +71,23 @@ describe("workOnOfficeTask", () => {
       },
     });
     expect(result).toBe("delivered");
-    expect(purposes).toEqual(["work", "review"]);
+    expect(purposes).toEqual([
+      "work",
+      "review",
+      "work",
+      "review",
+      "work",
+      "review",
+    ]);
+    expect(prompts[2]).toContain("指摘 1");
+    expect(prompts[1]).not.toContain(
+      "前の検査の指摘に従って直した点を、逆の理由で不合格にしないでください。",
+    );
+    expect(prompts[4]).toContain("指摘 1");
+    expect(prompts[4]).toContain("指摘 2");
+    expect(prompts[5]).toContain("指摘 1");
+    expect(prompts[5]).toContain("指摘 2");
+    expect(prompts[5]).toContain("逆の理由で不合格にしない");
     expect(pipeline.kind).toBe("office");
     expect(OFFICE_REVIEWER).toBe("source-check");
     expect(repository.results.size).toBe(1);

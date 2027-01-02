@@ -71,11 +71,19 @@ function deliverablePromptOf(
 function reviewPromptOf(
   input: OfficeTaskInput,
   reply: OfficeDeliverableReply,
+  previousProblems: string[],
 ): string {
   return [
     input.pipeline.reviewInstruction,
     "次の成果が、依頼の文に貼られた資料と一致するかを確かめてください。JSON だけで答えてください。",
     "資料の項目を 1 件ずつ成果と対にして照らしてください。値が違う、資料にある値が成果で空欄になっている、依頼の項目が抜けている、資料にない事実が書かれている、挙げていない食い違い・重複・欠けがある、のいずれかを見つけたら不合格にしてください。表記と言い回しの違いだけでは不合格にしないでください。",
+    ...(previousProblems.length > 0
+      ? [
+          "前の検査の指摘に従って直した点を、逆の理由で不合格にしないでください。",
+          "同じ仕事の前の検査で出した指摘（古い順）:",
+          ...previousProblems.map((problem) => `- ${problem}`),
+        ]
+      : []),
     `title: ${input.task.title}`,
     `body: ${input.task.body}`,
     `deliverable: ${reply.deliverable}`,
@@ -200,7 +208,6 @@ async function runStep(
       .flat()
       .filter((run) => run.result === "failed" && run.output)
       .map((run) => run.output ?? "")
-      .slice(-1)
       .flatMap((output) => {
         try {
           return parseOfficeReviewReply(output).problems;
@@ -222,6 +229,14 @@ async function runStep(
     return { kind: "passed", output: text };
   }
   if (step.kind === "check") {
+    const checkSteps = allSteps.filter(
+      (candidate) => candidate.kind === "check",
+    );
+    const checkRuns = await Promise.all(
+      checkSteps.map((candidate) =>
+        gateway.listStepRuns(tenantId, candidate.id),
+      ),
+    );
     const workSteps = allSteps.filter((candidate) => candidate.kind === "work");
     const workRuns = await Promise.all(
       workSteps.map((candidate) =>
@@ -235,7 +250,20 @@ async function runStep(
     const reply = parseOfficeDeliverableReply(workOutput);
     const text = await input.ask({
       purpose: "review",
-      prompt: reviewPromptOf(input, reply),
+      prompt: reviewPromptOf(
+        input,
+        reply,
+        checkRuns
+          .flat()
+          .filter((run) => run.result === "failed" && run.output)
+          .flatMap((run) => {
+            try {
+              return parseOfficeReviewReply(run.output ?? "").problems;
+            } catch {
+              return [];
+            }
+          }),
+      ),
       schema: OFFICE_REVIEW_REPLY_SCHEMA,
       usages,
     });
