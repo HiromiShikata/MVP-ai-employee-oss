@@ -318,18 +318,14 @@ describe("organization parent contract", () => {
       ]);
       state.workingOrganizations.manager = ["child"];
 
-      await organizationUpdate(
-        state.dependencies,
-        manager(),
-        "child",
-        update,
-      );
+      await organizationUpdate(state.dependencies, manager(), "child", update);
 
-      expect(state.organizations.find((item) => item.id === "child"))
-        .toMatchObject({
-          name: "Renamed child",
-          parentOrganizationId: "parent",
-        });
+      expect(
+        state.organizations.find((item) => item.id === "child"),
+      ).toMatchObject({
+        name: "Renamed child",
+        parentOrganizationId: "parent",
+      });
     },
   );
 
