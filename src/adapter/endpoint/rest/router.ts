@@ -62,6 +62,7 @@ import {
 import {
   requestBodyChoice,
   requestBodyFile,
+  requestBodyOptionalNullableString,
   requestBodyRead,
   requestBodyString,
   requestBodyStringList,
@@ -114,10 +115,39 @@ const userInput = (body: Record<string, unknown>) => ({
     "viewableOrganizationIds",
   ),
 });
-const organizationInput = (body: Record<string, unknown>) => ({
-  name: requestBodyString(body, "name"),
-  code: requestBodyString(body, "code"),
-});
+function organizationInput(body: Record<string, unknown>): {
+  name: string;
+  code: string;
+  parentOrganizationId: string | null;
+};
+function organizationInput(
+  body: Record<string, unknown>,
+  update: true,
+): {
+  name: string;
+  code: string;
+  parentOrganizationId?: string | null;
+};
+function organizationInput(
+  body: Record<string, unknown>,
+  update = false,
+): {
+  name: string;
+  code: string;
+  parentOrganizationId?: string | null;
+} {
+  const parentOrganizationId =
+    "parentOrganizationId" in body
+      ? requestBodyOptionalNullableString(body, "parentOrganizationId")
+      : null;
+  return {
+    name: requestBodyString(body, "name"),
+    code: requestBodyString(body, "code"),
+    ...(update && !("parentOrganizationId" in body)
+      ? {}
+      : { parentOrganizationId }),
+  };
+}
 const roleInput = (body: Record<string, unknown>) => ({
   name: requestBodyString(body, "name"),
   permissionCodes: requestBodyStringList(body, "permissionCodes"),
@@ -594,7 +624,7 @@ export const PROTECTED_ROUTES: ProtectedRoute[] = [
           c.dependencies,
           actor,
           parameter(c),
-          organizationInput(await requestBodyRead(c.request)),
+          organizationInput(await requestBodyRead(c.request), true),
         ),
       ),
   },

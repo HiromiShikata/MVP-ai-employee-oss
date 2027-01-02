@@ -56,6 +56,15 @@ export function requestBodyNullableString(
   return body[key] === null ? null : requestBodyString(body, key);
 }
 
+export function requestBodyOptionalNullableString(
+  body: RequestBody,
+  key: string,
+): string | null {
+  return body[key] === undefined || body[key] === ""
+    ? null
+    : requestBodyNullableString(body, key);
+}
+
 export function requestBodyNullableNumber(
   body: RequestBody,
   key: string,

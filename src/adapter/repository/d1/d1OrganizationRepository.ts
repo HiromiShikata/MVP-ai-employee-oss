@@ -54,8 +54,15 @@ export class D1OrganizationRepository implements OrganizationRepository {
 
   async update(organization: Organization): Promise<void> {
     await this.database
-      .prepare("UPDATE organizations SET name = ?, code = ? WHERE id = ?")
-      .bind(organization.name, organization.code, organization.id)
+      .prepare(
+        "UPDATE organizations SET name = ?, code = ?, parent_organization_id = ? WHERE id = ?",
+      )
+      .bind(
+        organization.name,
+        organization.code,
+        organization.parentOrganizationId,
+        organization.id,
+      )
       .run();
   }
 
