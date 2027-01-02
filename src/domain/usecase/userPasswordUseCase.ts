@@ -8,7 +8,6 @@ import {
 } from "../entity/token";
 import { PASSWORD_MINIMUM_LENGTH, userEmailNormalize } from "../entity/user";
 import { hashPassword, verifyPassword } from "../password";
-import type { SessionRepository } from "./adapter-interface/repository/sessionRepository";
 import type { UserRepository } from "./adapter-interface/repository/userRepository";
 import type { Dependencies } from "./dependencies";
 
@@ -69,7 +68,6 @@ export async function userPasswordResetConfirm(
 
 export type UserPasswordChangeDependencies = {
   users: Pick<UserRepository, "findById" | "updatePasswordHash">;
-  sessions: Pick<SessionRepository, "deleteByUserId">;
 };
 
 export async function userPasswordChange(
@@ -90,5 +88,4 @@ export async function userPasswordChange(
     actor.id,
     await hashPassword(newPassword),
   );
-  await dependencies.sessions.deleteByUserId(actor.id);
 }

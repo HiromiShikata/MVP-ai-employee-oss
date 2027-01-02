@@ -33,7 +33,6 @@ async function setup(hasPassword: boolean) {
       },
     ],
   ]);
-  const deletedSessionUserIds: string[] = [];
   const dependencies: UserPasswordChangeDependencies = {
     users: {
       findById: async (id: string) => users.get(id) ?? null,
@@ -42,13 +41,8 @@ async function setup(hasPassword: boolean) {
         if (user) users.set(id, { ...user, passwordHash });
       },
     },
-    sessions: {
-      deleteByUserId: async (userId: string) => {
-        deletedSessionUserIds.push(userId);
-      },
-    },
   };
-  return { dependencies, users, deletedSessionUserIds };
+  return { dependencies, users };
 }
 
 describe("userPasswordChange", () => {
@@ -60,14 +54,6 @@ describe("userPasswordChange", () => {
     const stored = users.get(actor.id)?.passwordHash ?? "";
     expect(await verifyPassword(newPassword, stored)).toBe(true);
     expect(await verifyPassword(currentPassword, stored)).toBe(false);
-  });
-
-  it("ends every session of the user after the password is changed", async () => {
-    const { dependencies, deletedSessionUserIds } = await setup(true);
-
-    await userPasswordChange(dependencies, actor, currentPassword, newPassword);
-
-    expect(deletedSessionUserIds).toEqual([actor.id]);
   });
 
   it.each([
@@ -96,10 +82,9 @@ describe("userPasswordChange", () => {
       message: "パスワードは 8 文字以上にしてください",
     },
   ])(
-    "rejects when $name and leaves the password and sessions unchanged",
+    "rejects when $name and leaves the password unchanged",
     async ({ hasPassword, current, next, kind, message }) => {
-      const { dependencies, users, deletedSessionUserIds } =
-        await setup(hasPassword);
+      const { dependencies, users } = await setup(hasPassword);
       const before = users.get(actor.id)?.passwordHash;
 
       await expect(
@@ -107,7 +92,6 @@ describe("userPasswordChange", () => {
       ).rejects.toMatchObject({ kind, message });
 
       expect(users.get(actor.id)?.passwordHash).toBe(before);
-      expect(deletedSessionUserIds).toEqual([]);
     },
   );
 });
