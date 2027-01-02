@@ -212,6 +212,11 @@ function matchPath(
     },
     {
       method: "GET",
+      pattern: /^\/runner\/tenants\/([^/]+)\/employees\/([^/]+)\/occupation$/,
+      name: "employeeOccupation",
+    },
+    {
+      method: "GET",
       pattern: /^\/runner\/tenants\/([^/]+)\/tasks\/([^/]+)$/,
       name: "findTask",
     },
@@ -327,6 +332,16 @@ export async function handleRunnerRoute(
   };
   try {
     switch (route.name) {
+      case "employeeOccupation":
+        return responseJson(
+          {
+            occupationId: await deps.repository.findEmployeeOccupationId(
+              tenantId,
+              secondId,
+            ),
+          },
+          200,
+        );
       case "employeeAiModel":
         return responseJson(
           {

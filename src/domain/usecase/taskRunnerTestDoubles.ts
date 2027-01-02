@@ -40,6 +40,7 @@ export class TestTaskRunnerClock {
 
 export class InMemoryTaskRunnerRepository implements TaskRunnerRepository {
   public readonly employees = new Map<string, TaskRunnerEmployee>();
+  public readonly employeeOccupationIds = new Map<string, string>();
   public readonly contractStartedAt = new Map<string, string>();
   public readonly tasks = new Map<string, Task>();
   public readonly steps = new Map<string, TaskStep>();
@@ -72,6 +73,13 @@ export class InMemoryTaskRunnerRepository implements TaskRunnerRepository {
     _employeeId: string,
   ): Promise<OperatorSelectableAiModelName | null> {
     return null;
+  }
+
+  public async findEmployeeOccupationId(
+    _tenantId: string,
+    employeeId: string,
+  ): Promise<string | null> {
+    return this.employeeOccupationIds.get(employeeId) ?? null;
   }
 
   public async findEmployee(

@@ -30,6 +30,10 @@ export class InProcessRunnerGateway implements RunnerGateway {
     );
   }
 
+  public findEmployeeOccupationId(tenantId: string, employeeId: string) {
+    return this.deps.repository.findEmployeeOccupationId(tenantId, employeeId);
+  }
+
   public async findTask(tenantId: string, taskId: string) {
     return this.deps.repository.findTask(tenantId, taskId);
   }

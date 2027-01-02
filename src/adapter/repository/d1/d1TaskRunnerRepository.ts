@@ -177,6 +177,19 @@ export class D1TaskRunnerRepository
     };
   }
 
+  public async findEmployeeOccupationId(
+    tenantId: string,
+    employeeId: string,
+  ): Promise<string | null> {
+    const employee = await this.database
+      .prepare(
+        "SELECT occupation_id AS occupationId FROM employees WHERE tenant_id = ? AND id = ?",
+      )
+      .bind(tenantId, employeeId)
+      .first<{ occupationId: string | null }>();
+    return employee?.occupationId ?? null;
+  }
+
   public async findEmployeeSelectedAiModel(
     tenantId: string,
     employeeId: string,

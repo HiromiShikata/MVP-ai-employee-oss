@@ -75,6 +75,10 @@ export interface TaskRunnerRepository {
     tenantId: string,
     employeeId: string,
   ): Promise<OperatorSelectableAiModelName | null>;
+  findEmployeeOccupationId(
+    tenantId: string,
+    employeeId: string,
+  ): Promise<string | null>;
   findEmployee(
     tenantId: string,
     employeeId: string,

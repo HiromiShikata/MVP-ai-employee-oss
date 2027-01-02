@@ -37,6 +37,10 @@ export interface RunnerGateway {
     tenantId: string,
     employeeId: string,
   ): Promise<OperatorSelectableAiModelName | null>;
+  findEmployeeOccupationId(
+    tenantId: string,
+    employeeId: string,
+  ): Promise<string | null>;
   claimNextTask(
     tenantId: string,
     employeeId: string,

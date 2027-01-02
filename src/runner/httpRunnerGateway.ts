@@ -78,6 +78,17 @@ export class HttpRunnerGateway implements RunnerGateway {
     return body.aiModel;
   }
 
+  public async findEmployeeOccupationId(
+    tenantId: string,
+    employeeId: string,
+  ): Promise<string | null> {
+    const body = await this.call<{ occupationId: string | null }>(
+      "GET",
+      `${this.tenantPath(tenantId)}/employees/${encodeURIComponent(employeeId)}/occupation`,
+    );
+    return body.occupationId;
+  }
+
   public async claimNextTask(
     tenantId: string,
     employeeId: string,
