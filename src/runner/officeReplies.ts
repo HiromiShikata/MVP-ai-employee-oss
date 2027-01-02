@@ -81,9 +81,6 @@ export function parseOfficeDeliverableReply(
 
 const FULLWIDTH_PIPE = "｜";
 
-// Converts runs of lines that separate cells with the full-width vertical bar
-// (｜) into half-width Markdown tables. A run is two or more consecutive lines
-// that contain the bar and have the same number of bars. Other text is kept.
 export function fullwidthPipeTablesToMarkdown(text: string): string {
   const lines = text.split("\n");
   const output: string[] = [];
