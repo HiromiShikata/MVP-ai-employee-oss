@@ -4,8 +4,8 @@ import type { Actor } from "@/domain/entity/actor";
 import type { User } from "@/domain/entity/user";
 import { hashPassword, verifyPassword } from "@/domain/password";
 import {
-  userPasswordChange,
   type UserPasswordChangeDependencies,
+  userPasswordChange,
 } from "@/domain/usecase/userPasswordUseCase";
 
 const currentPassword = "Password-123";
