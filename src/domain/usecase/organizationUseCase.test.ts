@@ -284,7 +284,7 @@ describe("organization parent contract", () => {
         ?.parentOrganizationId,
     ).toBeNull();
 
-    state.workingOrganizations.manager = ["parent"];
+    state.workingOrganizations.manager = ["parent", "child"];
     await expect(
       organizationUpdate(state.dependencies, manager(), "child", {
         name: "Child",

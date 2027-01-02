@@ -27,9 +27,9 @@ async function organizationRequire(
   if (!dependencies.organizations || !dependencies.users) {
     throw new DomainError("forbidden", "部署を変更できません");
   }
-  const organization = (
-    await dependencies.organizations.list(manager.tenantId)
-  ).find((item) => item.id === id);
+  const organization = (await organizationList(dependencies, actor)).find(
+    (item) => item.id === id,
+  );
   if (!organization) {
     throw new DomainError("not_found", "部署が見つかりません");
   }
