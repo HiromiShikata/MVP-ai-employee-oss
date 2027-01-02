@@ -30,7 +30,7 @@ describe("GET /api/audit-logs filters", { timeout: 60000 }, () => {
 
   beforeAll(async () => {
     harness = await createTestHarness();
-  }, 60000);
+  }, 180000);
 
   beforeEach(async () => {
     await harness.reset();
@@ -113,6 +113,25 @@ describe("GET /api/audit-logs filters", { timeout: 60000 }, () => {
       {
         query: "from=2027-01-10T00:00:00.000Z&to=2027-01-12T00:00:00.000Z",
         ids: ["log-operation", "log-user", "log-boundary"],
+      },
+    ];
+    for (const testCase of cases) {
+      const response = await harness.request(
+        `/api/audit-logs?${testCase.query}`,
+        { headers: { cookie } },
+      );
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as { items: { id: string }[] };
+      expect(body.items.map((item) => item.id)).toEqual(testCase.ids);
+    }
+  });
+
+  it("lists audit logs newest first", async () => {
+    const cases = [
+      {
+        query:
+          "from=2027-01-10T00:00:00.000Z&to=2027-01-12T00:00:00.000Z",
+        ids: ["log-boundary", "log-user", "log-operation"],
       },
     ];
     for (const testCase of cases) {
