@@ -168,21 +168,19 @@
     "id": "accounting-payment-reconciliation",
     "name": "入出金の照合",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "accounting-monthly-summary",
     "name": "月ごとの集計",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "customer-support-reply-draft",
@@ -197,21 +195,19 @@
     "id": "customer-support-faq-organize",
     "name": "よくある質問の整理",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "customer-support-triage",
     "name": "判断が要る件の仕分け",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "data-entry-form-input",
@@ -226,21 +222,19 @@
     "id": "data-entry-table-cleanup",
     "name": "表の整理と重複の確認",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "data-entry-unreadable-list",
     "name": "読めない箇所の一覧づくり",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "ec-site-operation-product-entry-copy",
@@ -255,21 +249,19 @@
     "id": "ec-site-operation-price-inventory",
     "name": "価格と在庫の更新",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "ec-site-operation-source-discrepancy",
     "name": "資料の食い違いの確認",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "general-affairs-contract-ledger",
@@ -284,21 +276,19 @@
     "id": "general-affairs-supplies-inventory",
     "name": "備品の在庫と発注の表づくり",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "general-affairs-announcement-draft",
     "name": "社内のお知らせ文の下書き",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "information-systems-account-access-audit",
@@ -313,21 +303,19 @@
     "id": "information-systems-device-inventory",
     "name": "パソコンとスマートフォンの台帳づくり",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "information-systems-software-contract-cost-review",
     "name": "ソフトの契約と費用の見直し",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "it-support-reply-draft",
@@ -342,21 +330,19 @@
     "id": "it-support-triage",
     "name": "急ぎの件の仕分け",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "it-support-procedure",
     "name": "手順書の作成と更新",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "payroll-attendance",
@@ -371,21 +357,19 @@
     "id": "payroll-calculation",
     "name": "給与と控除の計算",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "payroll-payslip",
     "name": "明細の作成",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "sales-administration-order-entry",
@@ -400,21 +384,19 @@
     "id": "sales-administration-quotation",
     "name": "見積書の作成",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "sales-administration-inventory-delivery",
     "name": "在庫と納期の確認",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "translation-product-guides",
@@ -429,20 +411,18 @@
     "id": "translation-overseas-email",
     "name": "海外とのメールの翻訳",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   },
   {
     "id": "translation-terminology-consistency",
     "name": "用語集に合わせた言葉の統一",
     "taskType": "office",
-    "runnable": false,
+    "runnable": true,
     "expect": {
       "outcome": "delivered"
-    },
-    "notRunnableReason": "1 役割 1 件の実行の対象外。評価の事例は定義済みで、順次この項目を実行可にする。"
+    }
   }
 ]

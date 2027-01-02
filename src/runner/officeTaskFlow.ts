@@ -54,6 +54,8 @@ function deliverablePromptOf(
     `指示: ${input.pipeline.instruction}`,
     "根拠は依頼の文に貼られた資料だけを使ってください。資料にない事実は成果に書かず、findings に人が確かめる点として書いてください。",
     "依頼の文が確認事項や findings に残すよう指示した点（重複、再送、欠落、資料間の食い違いなど）は、成果の表に書くだけでなく findings にも必ず記してください。",
+    "資料の複数の表や項目にある値は、すべて突き合わせてから成果に書いてください。",
+    "成果を出す前に、依頼の項目を 1 件ずつ資料と見比べ、抜け、食い違い、重複、欠けがないかを自己点検し、挙げ漏れを findings に足してください。",
     "返金、値引き、発注、支払い、アカウントの停止、外部のサイトの更新は実行せず、判断を人へ返してください。",
     `人が確かめること: ${input.pipeline.humanChecks.join("、")}`,
     ...(previousProblems.length > 0
@@ -72,6 +74,7 @@ function reviewPromptOf(
   return [
     input.pipeline.reviewInstruction,
     "次の成果が、依頼の文に貼られた資料と一致するかを確かめてください。JSON だけで答えてください。",
+    "資料の項目を 1 件ずつ成果と対にして照らしてください。値が違う、資料にある値が成果で空欄になっている、依頼の項目が抜けている、資料にない事実が書かれている、挙げていない食い違い・重複・欠けがある、のいずれかを見つけたら不合格にしてください。表記と言い回しの違いだけでは不合格にしないでください。",
     `title: ${input.task.title}`,
     `body: ${input.task.body}`,
     `deliverable: ${reply.deliverable}`,
