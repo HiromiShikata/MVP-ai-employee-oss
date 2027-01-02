@@ -4,7 +4,6 @@ import type { Task } from "../entity/task";
 import type { TaskRunnerDependencies } from "./taskRunnerUseCase";
 
 export const AI_COST_LIMIT_NOTICE_KIND = "aiCostLimitReached";
-const mailedDependencies = new WeakSet<object>();
 
 async function notifyAiCostLimitReached(
   deps: TaskRunnerDependencies,
@@ -32,7 +31,6 @@ async function sendAiCostLimitNoticeMail(
   notice: OperatorNotice,
 ): Promise<void> {
   if (!deps.operatorEmail) return;
-  if (mailedDependencies.has(deps)) return;
   const claimed = await deps.repository.claimOperatorNoticeMail(
     notice.kind,
     deps.now().toISOString(),
@@ -44,7 +42,6 @@ async function sendAiCostLimitNoticeMail(
       "AI社員の費用上限通知",
       notice.body,
     );
-    mailedDependencies.add(deps);
   } catch (error) {
     await deps.repository.releaseOperatorNoticeMail(notice.kind);
     console.error("operator notice mail was not delivered", error);
@@ -74,6 +71,11 @@ export async function holdWorkingTaskForAiCostLimit(
     input.employeeId,
   );
   if (!task) return;
-  const held: Task = { ...task, costLimitHeld: true };
+  const held: Task = {
+    ...task,
+    status: "held",
+    heldReason: null,
+    costLimitHeld: true,
+  };
   await deps.repository.saveTask(held);
 }

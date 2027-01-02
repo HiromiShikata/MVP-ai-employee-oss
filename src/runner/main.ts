@@ -7,6 +7,8 @@ import {
   DockerTaskWorkspaceFactory,
   dockerCommandExec,
 } from "@/adapter/workspace/dockerTaskWorkspace";
+import type { EmployeeAiModelName } from "@/domain/entity/employeeAiModel";
+import type { EmployeeAiModel } from "@/domain/usecase/adapter-interface/employeeAiModel";
 import type { TaskWorkspaceFactory } from "@/domain/usecase/adapter-interface/taskWorkspace";
 import {
   AiCostLimitedEmployeeAiModel,
@@ -51,15 +53,17 @@ async function main(): Promise<void> {
     token: requiredEnv("RUNNER_TOKEN"),
   });
   const models = employeeAiModelsFromEnvironment(process.env, prices);
-  const limitedModels = Object.fromEntries(
-    Object.entries(models).map(([name, model]) => [
-      name,
-      new AiCostLimitedEmployeeAiModel({
-        inner: model,
-        isCallAllowed: () => gateway.isAiCallAllowed(tenantId),
-      }),
-    ]),
-  ) as unknown as typeof models;
+  const limitModel = (model: EmployeeAiModel): EmployeeAiModel =>
+    new AiCostLimitedEmployeeAiModel({
+      inner: model,
+      isCallAllowed: () => gateway.isAiCallAllowed(tenantId),
+    });
+  const limitedModels: Record<EmployeeAiModelName, EmployeeAiModel> = {
+    "gpt-6-luna": limitModel(models["gpt-6-luna"]),
+    "gpt-6.1-terra": limitModel(models["gpt-6.1-terra"]),
+    "claude-sonnet-5.6": limitModel(models["claude-sonnet-5.6"]),
+    scripted: limitModel(models.scripted),
+  };
   const dependencies: EmployeeRunnerDependencies = {
     gateway,
     models: limitedModels,

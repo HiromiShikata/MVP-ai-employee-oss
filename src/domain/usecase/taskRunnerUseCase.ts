@@ -68,7 +68,12 @@ export async function claimNextTask(
       };
     }
     if (costLimitReached) {
-      await deps.repository.saveTask({ ...working, costLimitHeld: true });
+      await deps.repository.saveTask({
+        ...working,
+        status: "held",
+        heldReason: null,
+        costLimitHeld: true,
+      });
       return null;
     }
     return {
