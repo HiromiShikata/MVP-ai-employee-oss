@@ -62,6 +62,7 @@ import {
 import {
   requestBodyChoice,
   requestBodyFile,
+  requestBodyNullableString,
   requestBodyRead,
   requestBodyString,
   requestBodyStringList,
@@ -117,6 +118,10 @@ const userInput = (body: Record<string, unknown>) => ({
 const organizationInput = (body: Record<string, unknown>) => ({
   name: requestBodyString(body, "name"),
   code: requestBodyString(body, "code"),
+  parentOrganizationId:
+    body.parentOrganizationId === ""
+      ? null
+      : requestBodyNullableString(body, "parentOrganizationId"),
 });
 const roleInput = (body: Record<string, unknown>) => ({
   name: requestBodyString(body, "name"),

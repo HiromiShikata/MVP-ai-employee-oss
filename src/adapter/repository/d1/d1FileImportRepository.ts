@@ -28,18 +28,15 @@ export class D1FileImportRepository implements FileImportRepository {
     organizations: Organization[],
   ): Promise<void> {
     const parentUpdates = organizations.map((organization) => {
-      const parentId = organization.parentOrganizationId
-        ? (organizations.find(
-            (item) =>
-              item.id === organization.parentOrganizationId ||
-              item.code === organization.parentOrganizationId,
-          )?.id ?? null)
-        : null;
       return this.database
         .prepare(
           "UPDATE organizations SET parent_organization_id = ? WHERE tenant_id = ? AND id = ?",
         )
-        .bind(parentId, fileImport.tenantId, organization.id);
+        .bind(
+          organization.parentOrganizationId,
+          fileImport.tenantId,
+          organization.id,
+        );
     });
     await this.database.batch([
       ...organizations.map((organization) =>

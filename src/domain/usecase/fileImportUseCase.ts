@@ -5,6 +5,7 @@ import {
 } from "../entity/actor";
 import { csvParse } from "../entity/csv";
 import { DomainError, type ImportRowError } from "../entity/domainError";
+import type { Organization } from "../entity/organization";
 import { OWNER_ROLE_NAME } from "../entity/role";
 import { sha256Hex } from "../entity/token";
 import { userEmailIsValid, userEmailNormalize } from "../entity/user";
@@ -67,7 +68,7 @@ async function fileImportOrganizations(
   const existing = await dependencies.organizations.list(actor.tenantId);
   const errors: ImportRowError[] = [];
   const seen = new Set<string>();
-  const organizations = records.map((record) => {
+  const organizations: Organization[] = records.map((record) => {
     const [code = "", name = "", parentCode = ""] = record.cells;
     if (!code || !name || record.cells.length !== 3) {
       errors.push({ line: record.line, message: "code と name が必要です" });
@@ -88,14 +89,35 @@ async function fileImportOrganizations(
   const byCode = new Map(
     [...existing, ...organizations].map((item) => [item.code, item]),
   );
-  for (const item of organizations) {
-    if (item.parentOrganizationId && !byCode.has(item.parentOrganizationId))
+  for (const [index, item] of organizations.entries()) {
+    const parentCode = item.parentOrganizationId;
+    item.parentOrganizationId = parentCode
+      ? (byCode.get(parentCode)?.id ?? null)
+      : null;
+    if (parentCode && !item.parentOrganizationId)
       errors.push({
-        line: records[organizations.indexOf(item)]?.line ?? 0,
+        line: records[index]?.line ?? 0,
         message: "parent_code の部署がありません",
       });
   }
   fileImportReject(errors);
+  const parentById = new Map(
+    [...existing, ...organizations].map((item) => [
+      item.id,
+      item.parentOrganizationId,
+    ]),
+  );
+  for (const organization of organizations) {
+    const visited = new Set<string>();
+    let currentId: string | null = organization.id;
+    while (currentId !== null) {
+      if (visited.has(currentId)) {
+        throw new DomainError("invalid", "部署の親子関係が循環しています");
+      }
+      visited.add(currentId);
+      currentId = parentById.get(currentId) ?? null;
+    }
+  }
   const updated = organizations.filter((item) =>
     existing.some((current) => current.id === item.id),
   ).length;

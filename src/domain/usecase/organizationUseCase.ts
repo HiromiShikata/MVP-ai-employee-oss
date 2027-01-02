@@ -27,9 +27,9 @@ async function organizationRequire(
   if (!dependencies.organizations || !dependencies.users) {
     throw new DomainError("forbidden", "部署を変更できません");
   }
-  const organization = (await organizationList(dependencies, actor)).find(
-    (item) => item.id === id,
-  );
+  const organization = (
+    await dependencies.organizations.list(manager.tenantId)
+  ).find((item) => item.id === id);
   if (!organization) {
     throw new DomainError("not_found", "部署が見つかりません");
   }
@@ -38,9 +38,10 @@ async function organizationRequire(
 
 async function organizationValidate(
   dependencies: Dependencies,
+  actor: Actor,
   tenantId: string,
   id: string,
-  input: { name: string; code: string },
+  input: { name: string; code: string; parentOrganizationId: string | null },
 ): Promise<Organization> {
   const name = input.name.trim();
   const code = input.code.trim();
@@ -51,13 +52,48 @@ async function organizationValidate(
   if (sameCode && sameCode.id !== id) {
     throw new DomainError("conflict", "同じ部署コードがあります");
   }
-  return { id, tenantId, name, code, parentOrganizationId: null };
+  const organizations = await dependencies.organizations.list(tenantId);
+  const parentOrganizationId = input.parentOrganizationId;
+  if (parentOrganizationId !== null) {
+    const parent = organizations.find(
+      (item) => item.id === parentOrganizationId,
+    );
+    if (!parent) {
+      throw new DomainError("invalid", "親部署が見つかりません");
+    }
+    if (!actor.isOwner) {
+      const visibleOrganizationIds =
+        await dependencies.users.viewableOrganizationIds(actor.id);
+      if (!visibleOrganizationIds.includes(parent.id)) {
+        throw new DomainError("invalid", "親部署が見つかりません");
+      }
+    }
+    const descendants = new Set<string>();
+    const pending = [id];
+    while (pending.length > 0) {
+      const ancestorId = pending.pop();
+      if (!ancestorId) continue;
+      for (const organization of organizations) {
+        if (
+          organization.parentOrganizationId === ancestorId &&
+          !descendants.has(organization.id)
+        ) {
+          descendants.add(organization.id);
+          pending.push(organization.id);
+        }
+      }
+    }
+    if (parent.id === id || descendants.has(parent.id)) {
+      throw new DomainError("invalid", "親部署により循環が発生します");
+    }
+  }
+  return { id, tenantId, name, code, parentOrganizationId };
 }
 
 export async function organizationCreate(
   dependencies: Dependencies,
   actor: Actor,
-  input: { name: string; code: string },
+  input: { name: string; code: string; parentOrganizationId: string | null },
 ): Promise<Organization> {
   const manager = actorRequirePermission(actor, "organization_management");
   if (!manager.isOwner) {
@@ -65,6 +101,7 @@ export async function organizationCreate(
   }
   const organization = await organizationValidate(
     dependencies,
+    manager,
     manager.tenantId,
     crypto.randomUUID(),
     input,
@@ -81,11 +118,12 @@ export async function organizationUpdate(
   dependencies: Dependencies,
   actor: Actor,
   id: string,
-  input: { name: string; code: string },
+  input: { name: string; code: string; parentOrganizationId: string | null },
 ): Promise<Organization> {
   const { tenantId } = await organizationRequire(dependencies, actor, id);
   const organization = await organizationValidate(
     dependencies,
+    actor,
     tenantId,
     id,
     input,
