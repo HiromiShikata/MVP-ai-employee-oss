@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import {
   expectNoHorizontalOverflow,
+  followLink,
+  goToPage,
   logIn,
   owner,
   shoot,
@@ -13,7 +15,8 @@ for (const width of widths) {
     await page.setViewportSize(viewportFor(width));
     await logIn(page, owner);
 
-    await page.goto("/tasks/seed-task-1");
+    await goToPage(page, "仕事");
+    await followLink(page, "一覧の並び順が逆になる不具合を直す");
     await expect(
       page.getByRole("heading", { name: "一覧の並び順が逆になる不具合を直す" }),
     ).toBeVisible();
@@ -22,7 +25,8 @@ for (const width of widths) {
     await expectNoHorizontalOverflow(page);
     await shoot(page, "task-detail", "working", width);
 
-    await page.goto("/tasks/seed-task-5");
+    await goToPage(page, "仕事");
+    await followLink(page, "パスワードの再設定の問い合わせに返信する");
     await expect(
       page.getByRole("heading", {
         name: "パスワードの再設定の問い合わせに返信する",

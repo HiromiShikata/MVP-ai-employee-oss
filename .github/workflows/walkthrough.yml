@@ -129,6 +129,7 @@ jobs:
         working-directory: app
         run: |
           set -euo pipefail
+          rm -rf .wrangler
           npm run db:migrate:local
           npm run seed:local
       - name: Start the application

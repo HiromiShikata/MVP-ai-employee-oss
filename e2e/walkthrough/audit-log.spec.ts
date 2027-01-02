@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   expectNoHorizontalOverflow,
+  goToPage,
   logIn,
   owner,
   shoot,
@@ -13,7 +14,7 @@ for (const width of widths) {
     await page.setViewportSize(viewportFor(width));
     await logIn(page, owner);
 
-    await page.goto("/tasks");
+    await goToPage(page, "仕事");
     await page.getByRole("button", { name: "頼む" }).first().click();
     const title = `操作の記録を確かめる ${width}`;
     await page.getByLabel("題名").fill(title);
@@ -21,7 +22,7 @@ for (const width of widths) {
     await page.getByRole("button", { name: "頼む", exact: true }).click();
     await expect(page.getByText(title).first()).toBeVisible();
 
-    await page.goto("/audit-logs");
+    await goToPage(page, "操作の記録");
     await expect(
       page.getByRole("heading", { name: "操作の記録" }),
     ).toBeVisible();

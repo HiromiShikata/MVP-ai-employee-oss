@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import {
   expectNoHorizontalOverflow,
+  followLink,
+  goToPage,
   logIn,
   owner,
   shoot,
@@ -12,7 +14,7 @@ for (const width of widths) {
   test(`employees at ${width}px`, async ({ page }) => {
     await page.setViewportSize(viewportFor(width));
     await logIn(page, owner);
-    await page.goto("/employees");
+    await goToPage(page, "社員");
     await expect(
       page.getByRole("heading", { name: "社員", exact: true }),
     ).toBeVisible();
@@ -22,7 +24,7 @@ for (const width of widths) {
     await expectNoHorizontalOverflow(page);
     await shoot(page, "employees", "list", width);
 
-    await page.goto("/employees/seed-employee-1");
+    await followLink(page, "AI社員 1");
     await expect(page.getByRole("heading", { name: "AI社員 1" })).toBeVisible();
     await expect(page.getByText("仕事中").first()).toBeVisible();
     await expect(

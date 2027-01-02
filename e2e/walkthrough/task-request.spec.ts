@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   expectNoHorizontalOverflow,
+  goToPage,
   logIn,
   owner,
   shoot,
@@ -12,7 +13,7 @@ for (const width of widths) {
   test(`task request at ${width}px`, async ({ page }) => {
     await page.setViewportSize(viewportFor(width));
     await logIn(page, owner);
-    await page.goto("/tasks");
+    await goToPage(page, "仕事");
     await expect(
       page.getByRole("heading", { name: "仕事", exact: true }),
     ).toBeVisible();
