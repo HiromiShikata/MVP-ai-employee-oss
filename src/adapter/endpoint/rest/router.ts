@@ -1,4 +1,8 @@
 import type { Actor } from "../../../domain/entity/actor";
+import {
+  AUDIT_OPERATIONS,
+  type AuditOperation,
+} from "../../../domain/entity/auditLog";
 import { DomainError } from "../../../domain/entity/domainError";
 import { USER_STATUSES } from "../../../domain/entity/user";
 import {
@@ -453,17 +457,24 @@ export const PROTECTED_ROUTES: ProtectedRoute[] = [
   {
     method: "GET",
     pattern: /^\/api\/audit-logs$/,
-    handle: async ({ url, dependencies }, actor) =>
-      responseJson(
-        await auditLogList(dependencies, actor, {
-          fromUtc: url.searchParams.get("from") ?? "1970-01-01T00:00:00.000Z",
-          toUtc: url.searchParams.get("to") ?? "9999-12-31T23:59:59.999Z",
-          userId: url.searchParams.get("userId"),
-          operation: null,
-          limit: Number(url.searchParams.get("limit") ?? 100),
-          offset: Number(url.searchParams.get("offset") ?? 0),
-        }),
-      ),
+    handle: async ({ url, dependencies }, actor) => {
+      const operation = url.searchParams.get("operation");
+      if (
+        operation !== null &&
+        !AUDIT_OPERATIONS.includes(operation as AuditOperation)
+      ) {
+        throw new DomainError("invalid", "invalid");
+      }
+      const result = await auditLogList(dependencies, actor, {
+        fromUtc: url.searchParams.get("from") ?? "1970-01-01T00:00:00.000Z",
+        toUtc: url.searchParams.get("to") ?? "9999-12-31T23:59:59.999Z",
+        userId: url.searchParams.get("userId"),
+        operation: operation as AuditOperation | null,
+        limit: Number(url.searchParams.get("limit") ?? 100),
+        offset: Number(url.searchParams.get("offset") ?? 0),
+      });
+      return responseJson(result);
+    },
   },
   {
     method: "POST",

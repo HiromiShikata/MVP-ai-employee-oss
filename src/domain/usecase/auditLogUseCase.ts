@@ -19,7 +19,12 @@ export type AuditLogListInput = {
   offset: number;
 };
 
-export type AuditLogListResult = { items: AuditLog[]; total: number };
+export type AuditLogListItem = AuditLog & { actorName: string | null };
+export type AuditLogListResult = {
+  items: AuditLogListItem[];
+  total: number;
+  actors: { id: string; name: string }[];
+};
 
 function utcIsoRequire(text: string, label: string): string {
   const milliseconds = Date.parse(text);
@@ -67,7 +72,7 @@ export async function auditLogList(
       "表示位置は 0 以上の整数で指定してください",
     );
   }
-  return dependencies.auditLogs.list({
+  const result = await dependencies.auditLogs.list({
     tenantId: owner.tenantId,
     fromUtc,
     toUtc,
@@ -76,4 +81,18 @@ export async function auditLogList(
     limit: input.limit,
     offset: input.offset,
   });
+  const actors = dependencies.auditLogs.listActors
+    ? await dependencies.auditLogs.listActors(owner.tenantId)
+    : [];
+  return {
+    items: result.items.map((item) => ({
+      ...item,
+      actorName:
+        "actorName" in item && typeof item.actorName === "string"
+          ? item.actorName
+          : null,
+    })),
+    total: result.total,
+    actors,
+  };
 }
