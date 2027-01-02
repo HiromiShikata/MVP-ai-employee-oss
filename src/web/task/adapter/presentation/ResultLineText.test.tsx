@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import {
+  isTableSeparatorLine,
   isTableSeparatorRow,
   ResultLineText,
   resultLineCellsOf,
@@ -49,5 +50,26 @@ describe("ResultLineText", () => {
     );
     expect(html).toContain("font-bold");
     expect(html).toContain(">人が確かめること<");
+  });
+});
+
+describe("isTableSeparatorLine", () => {
+  it.each([
+    { text: "| --- | :---: |", expected: true },
+    { text: "| 日付 | 相手先 |", expected: false },
+    { text: "人が確かめること", expected: false },
+    { text: "", expected: false },
+  ])("returns $expected for $text", ({ text, expected }) => {
+    expect(isTableSeparatorLine(text)).toBe(expected);
+  });
+});
+
+describe("ResultLineText table layout", () => {
+  it("scrolls the table inside its own box with a minimum column width", () => {
+    const markup = renderToStaticMarkup(
+      <ResultLineText text="| 日付 | 相手先 |" />,
+    );
+    expect(markup).toContain("overflow-x-auto");
+    expect(markup).toContain("minmax(6rem, 1fr)");
   });
 });

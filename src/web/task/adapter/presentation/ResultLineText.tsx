@@ -28,29 +28,40 @@ function keyedCellsOf(cells: string[]): { key: string; text: string }[] {
   return keyed;
 }
 
+export function isTableSeparatorLine(text: string): boolean {
+  const cells = resultLineCellsOf(text);
+  return cells !== null && isTableSeparatorRow(cells);
+}
+
+const TABLE_COLUMN_MIN_WIDTH = "6rem";
+
 export function ResultLineText({ text }: { text: string }) {
   const cells = resultLineCellsOf(text);
   if (cells !== null) {
     if (isTableSeparatorRow(cells)) return null;
     return (
-      <span
-        className="grid min-w-0 gap-x-3 py-1 pr-2 text-sm"
-        style={{
-          gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))`,
-        }}
-      >
-        {keyedCellsOf(cells).map((cell) => (
-          <span key={cell.key} className="min-w-0 wrap-anywhere">
-            {cell.text}
-          </span>
-        ))}
+      <span className="block min-w-0 max-w-full overflow-x-auto py-1 pr-2 text-sm">
+        <span
+          className="grid w-max min-w-full gap-x-3"
+          style={{
+            gridTemplateColumns: `repeat(${cells.length}, minmax(${TABLE_COLUMN_MIN_WIDTH}, 1fr))`,
+          }}
+        >
+          {keyedCellsOf(cells).map((cell) => (
+            <span key={cell.key} className="wrap-anywhere">
+              {cell.text}
+            </span>
+          ))}
+        </span>
       </span>
     );
   }
   const heading = /^#{1,6}\s+(.*)$/.exec(text);
   if (heading) {
     return (
-      <span className="py-1 pr-2 font-bold wrap-anywhere">{heading[1]}</span>
+      <span className="py-1 pr-2 text-base font-bold wrap-anywhere">
+        {heading[1]}
+      </span>
     );
   }
   const item = /^-\s+(.*)$/.exec(text);

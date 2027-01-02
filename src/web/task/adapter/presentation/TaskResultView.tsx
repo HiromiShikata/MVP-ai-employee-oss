@@ -13,7 +13,8 @@ import {
   type TaskProgressResult,
   taskResultLines,
 } from "../../../shared/domain/types";
-import { ResultLineText } from "./ResultLineText";
+import { isTableSeparatorLine, ResultLineText } from "./ResultLineText";
+import { reviewerDisplayNameOf } from "./reviewerDisplayName";
 
 type LineRange = { startLine: number; endLine: number };
 
@@ -58,10 +59,12 @@ export function TaskResultView({
     initialDrafts.map((draft, key) => ({ ...draft, key })),
   );
   const [nextKey, setNextKey] = useState(initialDrafts.length);
-  const lines = taskResultLines(result.body).map((text, index) => ({
-    number: index + 1,
-    text,
-  }));
+  const lines = taskResultLines(result.body)
+    .map((text, index) => ({
+      number: index + 1,
+      text,
+    }))
+    .filter((line) => !isTableSeparatorLine(line.text));
   const add = () => {
     if (!selection || !body.trim()) return;
     setDrafts([...drafts, { ...selection, body: body.trim(), key: nextKey }]);
@@ -99,7 +102,7 @@ export function TaskResultView({
               return (
                 <li
                   key={line.number}
-                  className={`grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 ${
+                  className={`grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 border-t border-border first:border-t-0 ${
                     selected ? "bg-state-info-tint" : ""
                   }`}
                 >
@@ -253,7 +256,7 @@ export function TaskResultView({
                 >
                   <span className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-bold wrap-anywhere">
-                      {review.reviewer}
+                      {reviewerDisplayNameOf(review.reviewer)}
                     </span>
                     <StatusChip
                       tone={review.status === "passed" ? "working" : "stopped"}
