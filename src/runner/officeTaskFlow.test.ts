@@ -88,6 +88,16 @@ describe("workOnOfficeTask", () => {
     expect(prompts[5]).toContain("指摘 1");
     expect(prompts[5]).toContain("指摘 2");
     expect(prompts[5]).toContain("逆の理由で不合格にしない");
+    const scopeFirst =
+      "この検査では、前の指摘が直っているかと、次の誤りが残っているかだけを見てください。";
+    const scopeSecond =
+      "前の検査で挙げていない、書き方の好みや、依頼が求めていない資料の項目の書き足しは、不合格の理由にせず、problems に書かないでください。";
+    expect(prompts[1]).not.toContain(scopeFirst);
+    expect(prompts[1]).not.toContain(scopeSecond);
+    expect(prompts[3]).toContain(scopeFirst);
+    expect(prompts[3]).toContain(scopeSecond);
+    expect(prompts[5]).toContain(scopeFirst);
+    expect(prompts[5]).toContain(scopeSecond);
     expect(pipeline.kind).toBe("office");
     expect(OFFICE_REVIEWER).toBe("source-check");
     expect(repository.results.size).toBe(1);
