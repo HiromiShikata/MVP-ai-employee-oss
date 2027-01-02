@@ -140,6 +140,7 @@ describe("task revision progress HTTP contract", { timeout: 60000 }, () => {
 
   beforeAll(async () => {
     harness = await createTestHarness();
+    harness.env.TASK_REVISION_ENABLED = "true";
   }, 60000);
 
   beforeEach(async () => {
