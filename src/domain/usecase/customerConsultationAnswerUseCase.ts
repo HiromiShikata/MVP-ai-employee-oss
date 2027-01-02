@@ -160,6 +160,13 @@ export async function customerConsultationGet(
   task: Task;
 }> {
   const tenantActor = actorRequireTenant(actor);
+  if (
+    !tenantActor.isOwner &&
+    !tenantActor.permissions.includes("task_view") &&
+    !tenantActor.permissions.includes("task_request")
+  ) {
+    throw new DomainError("forbidden", "この操作の権限がありません");
+  }
   const loaded = await consultationLoad(
     dependencies,
     tenantActor,

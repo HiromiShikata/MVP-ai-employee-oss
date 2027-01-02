@@ -6,6 +6,7 @@ import type { Task } from "@/domain/entity/task";
 import {
   type CustomerConsultationAnswerInput,
   customerConsultationAnswer,
+  customerConsultationGet,
 } from "./customerConsultationAnswerUseCase";
 import {
   type TaskTestState,
@@ -408,5 +409,31 @@ describe("customerConsultationAnswer", () => {
       expect(state.consultations[0].answer, c.name).toBeNull();
     }
     expect(results).toEqual(cases.map((c) => `${c.name}: ${c.kind}`));
+  });
+});
+
+describe("customerConsultationGet permission", () => {
+  it("rejects an actor with neither task_view nor task_request", async () => {
+    const state = stateCreate(heldTask());
+    const deps = taskTestDependenciesCreate(state, { now: askedAt });
+    const nothing: Actor = { ...member, permissions: [] };
+
+    await expect(
+      customerConsultationGet(deps, nothing, "consult-1"),
+    ).rejects.toMatchObject({ kind: "forbidden" });
+  });
+
+  it("passes the permission gate for an actor with task_view or task_request", async () => {
+    const state = stateCreate(heldTask());
+    const deps = taskTestDependenciesCreate(state, { now: askedAt });
+    const viewer: Actor = { ...member, permissions: ["task_view"] };
+    const requester: Actor = { ...member, permissions: ["task_request"] };
+
+    await expect(
+      customerConsultationGet(deps, viewer, "missing"),
+    ).rejects.toMatchObject({ kind: "not_found" });
+    await expect(
+      customerConsultationGet(deps, requester, "missing"),
+    ).rejects.toMatchObject({ kind: "not_found" });
   });
 });
