@@ -45,6 +45,8 @@ import {
 } from "../../../domain/usecase/userInvitationUseCase";
 import {
   userNotificationList,
+  userNotificationPreferenceGet,
+  userNotificationPreferenceUpdate,
   userNotificationRead,
 } from "../../../domain/usecase/userNotificationUseCase";
 import {
@@ -60,6 +62,7 @@ import {
   userUpdate,
 } from "../../../domain/usecase/userUseCase";
 import {
+  requestBodyBoolean,
   requestBodyChoice,
   requestBodyFile,
   requestBodyRead,
@@ -270,6 +273,25 @@ export const PROTECTED_ROUTES: ProtectedRoute[] = [
       const b = await requestBodyRead(request);
       return responseJson(
         await profileUpdate(dependencies, actor, requestBodyString(b, "name")),
+      );
+    },
+  },
+  {
+    method: "GET",
+    pattern: /^\/api\/profile\/notification-preference$/,
+    handle: async ({ dependencies }, actor) =>
+      responseJson(await userNotificationPreferenceGet(dependencies, actor)),
+  },
+  {
+    method: "PUT",
+    pattern: /^\/api\/profile\/notification-preference$/,
+    handle: async ({ request, dependencies }, actor) => {
+      const body = await requestBodyRead(request);
+      return responseJson(
+        await userNotificationPreferenceUpdate(dependencies, actor, {
+          inApp: requestBodyBoolean(body, "inApp"),
+          email: requestBodyBoolean(body, "email"),
+        }),
       );
     },
   },

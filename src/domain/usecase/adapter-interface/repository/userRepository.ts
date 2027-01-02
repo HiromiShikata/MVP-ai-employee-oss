@@ -1,4 +1,5 @@
 import type { User, UserStatus, UserSummary } from "../../../entity/user";
+import type { UserNotificationPreference } from "../../../entity/userNotificationPreference";
 
 export type UserUpdate = {
   name: string;
@@ -36,6 +37,13 @@ export interface UserRepository {
   updateName(userId: string, name: string): Promise<void>;
   updatePasswordHash(userId: string, passwordHash: string): Promise<void>;
   updateStatus(userId: string, status: UserStatus): Promise<void>;
+  findNotificationPreference(
+    userId: string,
+  ): Promise<UserNotificationPreference | null>;
+  updateNotificationPreference(
+    userId: string,
+    preference: UserNotificationPreference,
+  ): Promise<void>;
   viewableOrganizationIds(userId: string): Promise<string[]>;
   organizationIds(userId: string): Promise<string[]>;
   countActiveOwners(tenantId: string): Promise<number>;

@@ -30,6 +30,10 @@ export class AwsSesMailer implements Mailer, OperatorNoticeMailer {
     );
   }
 
+  sendUserNotification(to: string, message: string): Promise<void> {
+    return this.send(to, "AI社員からのお知らせ", message);
+  }
+
   sendOperatorNotice(to: string, subject: string, text: string): Promise<void> {
     return this.send(to, subject, text);
   }

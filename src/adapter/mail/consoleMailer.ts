@@ -14,6 +14,10 @@ export class ConsoleMailer implements Mailer, OperatorNoticeMailer {
     console.log(`[mail] to=${to} url=${url}`);
   }
 
+  async sendUserNotification(to: string, message: string): Promise<void> {
+    console.log(`[mail] to=${to} notification=${message}`);
+  }
+
   async sendOperatorNotice(
     to: string,
     subject: string,
