@@ -36,7 +36,8 @@
 | translation-product-guides | 合格 | ok |
 | translation-overseas-email | 合格 | ok |
 | translation-terminology-consistency | 合格 | ok |
-| customer-support-reply-draft | 合格（再実行 2 回） | 不合格（直す前の値で判定） |
+| customer-support-reply-draft | 合格 on 42b3d1b, 不合格 on 92c3e27 (both ENVIRONMENT=local; the final run stopped with repeatedCheckFailure) | not re-run after the final change |
 
-- customer-support-reply-draft は、直す前の指示で 2 回とも不合格でした。1 回目は、記録に配送予定日があるのに、予定日の記録がないと返信案に書きました。2 回目は、お客様が言った日付と記録の予定日の食い違いを成果に書きませんでした。指示に、食い違いを両方の値で書く決まりを足しました。再実行の 2 回とも照合は合格し、お客様の申告（6月12日）と記録の予定日（2026年6月14日）の食い違いを「人が確かめること」に出しました。
+- customer-support-reply-draft: the run on 42b3d1b passed the check, with `ENVIRONMENT=local npm run evaluate -- --task customer-support-reply-draft`. The run on 92c3e27 (after the rework-feedback change) did not deliver: the check failed three times in a row (`consult=repeatedCheckFailure`, `case=成果が届いていません`, exit 1). The check findings are not stored in the run record, so the cause of the repeated rejection is not confirmed.
+- The evaluation must be run with `ENVIRONMENT=local`; without it the run exits 1 before any case starts.
 - 機械の必須語は、成果の表記に合わせて「2026年6月13日」から「6月13日」に直しました。機械の判定は、この直しの後には動かし直していないため、直した後の結果は未確認です。
