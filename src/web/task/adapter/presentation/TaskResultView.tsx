@@ -13,7 +13,12 @@ import {
   type TaskProgressResult,
   taskResultLines,
 } from "../../../shared/domain/types";
-import { isTableSeparatorLine, ResultLineText } from "./ResultLineText";
+import {
+  isTableSeparatorLine,
+  ResultLineText,
+  resultLineIsTableHeaderOf,
+  resultTableColumnCountOf,
+} from "./ResultLineText";
 import { reviewerDisplayNameOf } from "./reviewerDisplayName";
 
 type LineRange = { startLine: number; endLine: number };
@@ -59,10 +64,13 @@ export function TaskResultView({
     initialDrafts.map((draft, key) => ({ ...draft, key })),
   );
   const [nextKey, setNextKey] = useState(initialDrafts.length);
-  const lines = taskResultLines(result.body)
+  const rawLines = taskResultLines(result.body);
+  const tableColumnCount = resultTableColumnCountOf(rawLines);
+  const lines = rawLines
     .map((text, index) => ({
       number: index + 1,
       text,
+      header: resultLineIsTableHeaderOf(rawLines, index),
     }))
     .filter((line) => !isTableSeparatorLine(line.text));
   const add = () => {
@@ -93,7 +101,7 @@ export function TaskResultView({
       </div>
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
         <div className="grid min-w-0 content-start gap-4">
-          <ol className="grid rounded-lg border border-border">
+          <ol className="grid min-w-0 overflow-x-auto rounded-lg border border-border">
             {lines.map((line) => {
               const selected =
                 selection !== null &&
@@ -127,7 +135,11 @@ export function TaskResultView({
                       {line.number}
                     </span>
                   )}
-                  <ResultLineText text={line.text} />
+                  <ResultLineText
+                    text={line.text}
+                    columnCount={tableColumnCount}
+                    header={line.header}
+                  />
                 </li>
               );
             })}

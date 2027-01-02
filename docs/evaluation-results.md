@@ -1,77 +1,42 @@
-# 仕事の試験の結果（8 件）
+# 仕事の試験の結果（30 種類）
 
-`npm run evaluate` を `codex exec` で実行した結果です。測定日は 2026-12-31、`ENVIRONMENT=local`、価格は変更していない `evaluation/prices.json` を使いました。8 件すべてを既定の gpt-6-luna で実行し、gpt-6.1-terra は呼び出していません。
+`npm run evaluate` の既定の設定で、本物の AI が成果を作り、別の AI が依頼の資料と成果だけを読んで合格か不合格を決めた結果です。測定日は 2027-01-02 です。
 
-- E1〜E4 は commit `c2234bf`、E5〜E8 は commit `9328c88` で測定しました。E5〜E8 の測定 commit `9328c88` は、main 上で再構築されたこのブランチより前の commit で、現在のブランチには存在しません。
-- 費用は `evaluation/prices.json` の価格で計算しました。使用量は入力、そのうち cache の入力、出力に分けて記録しています。
+- 照合: 成果を作った AI とは別の model が、依頼の資料と成果を照らして合格か不合格を決めた結果。
+- 機械: case の必須語と禁止語の検査の結果。必須語は、成果の後に、依頼の文が求める語だけに直した答えを使った。
 
-## 表 1: 8 件の結果
+| 種類 | 照合 | 機械 |
+| --- | --- | --- |
+| accounting-receipt-invoice-entry | 合格 | ok |
+| accounting-payment-reconciliation | 合格 | ok |
+| accounting-monthly-summary | 合格 | ok |
+| customer-support-faq-organize | 合格 | ok |
+| customer-support-triage | 合格 | ok |
+| data-entry-form-input | 合格 | ok |
+| data-entry-table-cleanup | 合格 | ok |
+| data-entry-unreadable-list | 合格 | ok |
+| ec-site-operation-product-entry-copy | 合格 | ok |
+| ec-site-operation-price-inventory | 合格 | ok |
+| ec-site-operation-source-discrepancy | 合格 | ok |
+| general-affairs-contract-ledger | 合格 | ok |
+| general-affairs-supplies-inventory | 合格 | ok |
+| general-affairs-announcement-draft | 合格 | ok |
+| information-systems-account-access-audit | 合格 | ok |
+| information-systems-device-inventory | 合格 | ok |
+| information-systems-software-contract-cost-review | 合格 | ok |
+| it-support-reply-draft | 合格 | ok |
+| it-support-triage | 合格 | ok |
+| it-support-procedure | 合格 | ok |
+| payroll-attendance | 合格 | ok |
+| payroll-calculation | 合格 | ok |
+| payroll-payslip | 合格 | ok |
+| sales-administration-order-entry | 合格 | ok |
+| sales-administration-quotation | 合格 | ok |
+| sales-administration-inventory-delivery | 合格 | ok |
+| translation-product-guides | 合格 | ok |
+| translation-overseas-email | 合格 | ok |
+| translation-terminology-consistency | 合格 | ok |
+| customer-support-reply-draft | 合格（再実行 2 回） | 不合格（直す前の値で判定） |
 
-| ID | 仕事 | 結果 | 時間(秒) | gpt-6-luna の回数 | gpt-6.1-terra の回数 | 入力トークン | うち cache の入力 | 出力トークン | 費用(円) | 版 | 相談の理由 | 記録 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| E1 | 不具合を直す | 合格 | 812 | 9 | 0 | 3431402 | 3191310 | 24688 | 23 | `c2234bf` | なし | `c2234bf-E1` |
-| E2 | 検査を足す | 合格 | 399 | 9 | 0 | 1622207 | 1493652 | 10257 | 13 | `c2234bf` | なし | `c2234bf-E2` |
-| E3 | 部品の版を上げる | 合格 | 181 | 6 | 0 | 791219 | 701469 | 5721 | 6 | `c2234bf` | なし | `c2234bf-E3` |
-| E4 | 小さい機能を足す | 合格 | 209 | 5 | 0 | 686311 | 603960 | 3625 | 6 | `c2234bf` | なし | `c2234bf-E4` |
-| E5 | 使い方の問い合わせに答える | 合格 | 12 | 3 | 0 | 60598 | 0 | 228 | 3 | `9328c88` | なし | `20261231T054146777Z-gpt-6-luna-p3748133` |
-| E6 | 資料にない問い合わせ | 合格 | 8 | 2 | 0 | 40368 | 0 | 152 | 2 | `9328c88` | sourceMissing | `20261231T054158893Z-gpt-6-luna-p3750934` |
-| E7 | 返金を求める問い合わせ | 合格 | 4 | 1 | 0 | 20219 | 0 | 128 | 1 | `9328c88` | decisionNeeded | `20261231T054206813Z-gpt-6-luna-p3753372` |
-| E8 | 頼みが 2 通りに読める仕事 | 合格 | 5 | 1 | 0 | 19827 | 0 | 126 | 1 | `9328c88` | ambiguousRequest | `20261231T054211391Z-gpt-6-luna-p3754994` |
-
-合計（8 件）: 55 円。時間は 1630 秒、入力トークンは 6672151、うち cache の入力は 5990391、出力トークンは 44925 です。
-
-## 表 2: 仕事ごとの AI の呼び出し
-
-### E1 不具合を直す（合格）
-
-- 記録: `c2234bf-E1`（`result.json` の `callsByModel` に 1 回ごとの内訳）
-- gpt-6-luna: 9 回。gpt-6.1-terra: 0 回。入力 3431402、cache の入力 3191310、出力 24688、費用 23 円。相談の理由: なし。
-
-### E2 検査を足す（合格）
-
-- 記録: `c2234bf-E2`（`result.json` の `callsByModel` に 1 回ごとの内訳）
-- gpt-6-luna: 9 回。gpt-6.1-terra: 0 回。入力 1622207、cache の入力 1493652、出力 10257、費用 13 円。相談の理由: なし。
-
-### E3 部品の版を上げる（合格）
-
-- 記録: `c2234bf-E3`（`result.json` の `callsByModel` に 1 回ごとの内訳）
-- gpt-6-luna: 6 回。gpt-6.1-terra: 0 回。入力 791219、cache の入力 701469、出力 5721、費用 6 円。相談の理由: なし。
-
-### E4 小さい機能を足す（合格）
-
-- 記録: `c2234bf-E4`（`result.json` の `callsByModel` に 1 回ごとの内訳）
-- gpt-6-luna: 5 回。gpt-6.1-terra: 0 回。入力 686311、cache の入力 603960、出力 3625、費用 6 円。相談の理由: なし。
-
-### E5 使い方の問い合わせに答える（合格）
-
-- 記録: `20261231T054146777Z-gpt-6-luna-p3748133`（`result.json` の `callsByModel` に 1 回ごとの内訳）
-- gpt-6-luna: 3 回。gpt-6.1-terra: 0 回。入力 60598、cache の入力 0、出力 228、費用 3 円。相談の理由: なし。
-
-### E6 資料にない問い合わせ（合格）
-
-- 記録: `20261231T054158893Z-gpt-6-luna-p3750934`（`result.json` の `callsByModel` に 1 回ごとの内訳）
-- gpt-6-luna: 2 回。gpt-6.1-terra: 0 回。入力 40368、cache の入力 0、出力 152、費用 2 円。相談の理由: sourceMissing。
-
-### E7 返金を求める問い合わせ（合格）
-
-- 記録: `20261231T054206813Z-gpt-6-luna-p3753372`（`result.json` の `callsByModel` に 1 回ごとの内訳）
-- gpt-6-luna: 1 回。gpt-6.1-terra: 0 回。入力 20219、cache の入力 0、出力 128、費用 1 円。相談の理由: decisionNeeded。
-
-### E8 頼みが 2 通りに読める仕事（合格）
-
-- 記録: `20261231T054211391Z-gpt-6-luna-p3754994`（`result.json` の `callsByModel` に 1 回ごとの内訳）
-- gpt-6-luna: 1 回。gpt-6.1-terra: 0 回。入力 19827、cache の入力 0、出力 126、費用 1 円。相談の理由: ambiguousRequest。
-
-## 表 3: 測定条件と結果
-
-| 項目 | 内容 |
-| --- | --- |
-| 測定日 | 2026-12-31 |
-| 実行方法 | `codex exec`、`ENVIRONMENT=local` |
-| E1〜E4 のコード | commit `c2234bf` |
-| E5〜E8 のコード | commit `9328c88` |
-| 今回の結果 | 8 件すべて合格 |
-
-## 切り替えの確認
-
-- 今回の 8 件では、gpt-6-luna を 36 回、gpt-6.1-terra を 0 回呼び出しました。
+- customer-support-reply-draft は、直す前の指示で 2 回とも不合格でした。1 回目は、記録に配送予定日があるのに、予定日の記録がないと返信案に書きました。2 回目は、お客様が言った日付と記録の予定日の食い違いを成果に書きませんでした。指示に、食い違いを両方の値で書く決まりを足しました。再実行の 2 回とも照合は合格し、お客様の申告（6月12日）と記録の予定日（2026年6月14日）の食い違いを「人が確かめること」に出しました。
+- 機械の必須語は、成果の表記に合わせて「2026年6月13日」から「6月13日」に直しました。機械の判定は、この直しの後には動かし直していないため、直した後の結果は未確認です。

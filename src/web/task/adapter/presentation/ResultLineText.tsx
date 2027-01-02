@@ -19,6 +19,31 @@ export function isTableSeparatorRow(cells: string[]): boolean {
   return cells.every((cell) => TABLE_SEPARATOR_CELL.test(cell));
 }
 
+export function isTableSeparatorLine(text: string): boolean {
+  const cells = resultLineCellsOf(text);
+  return cells !== null && isTableSeparatorRow(cells);
+}
+
+export function resultLineIsTableHeaderOf(
+  texts: readonly string[],
+  index: number,
+): boolean {
+  const cells = resultLineCellsOf(texts[index] ?? "");
+  return cells !== null && isTableSeparatorLine(texts[index + 1] ?? "");
+}
+
+export function resultTableColumnCountOf(texts: readonly string[]): number {
+  return texts.reduce((count, text) => {
+    const cells = resultLineCellsOf(text);
+    if (cells === null || isTableSeparatorRow(cells)) return count;
+    return Math.max(count, cells.length);
+  }, 0);
+}
+
+export function resultTableTemplateOf(columnCount: number): string {
+  return `repeat(${columnCount}, minmax(6rem, 1fr))`;
+}
+
 function keyedCellsOf(cells: string[]): { key: string; text: string }[] {
   const keyed: { key: string; text: string }[] = [];
   for (const cell of cells) {
@@ -28,23 +53,26 @@ function keyedCellsOf(cells: string[]): { key: string; text: string }[] {
   return keyed;
 }
 
-export function isTableSeparatorLine(text: string): boolean {
-  const cells = resultLineCellsOf(text);
-  return cells !== null && isTableSeparatorRow(cells);
-}
-
-const TABLE_COLUMN_MIN_WIDTH = "6rem";
-
-export function ResultLineText({ text }: { text: string }) {
+export function ResultLineText({
+  text,
+  columnCount,
+  header = false,
+}: {
+  text: string;
+  columnCount?: number;
+  header?: boolean;
+}) {
   const cells = resultLineCellsOf(text);
   if (cells !== null) {
     if (isTableSeparatorRow(cells)) return null;
     return (
-      <span className="block min-w-0 max-w-full overflow-x-auto py-1 pr-2 text-sm">
+      <span className="block min-w-0 py-1 pr-2 text-sm">
         <span
-          className="grid w-max min-w-full gap-x-3"
+          className={`grid gap-x-3 ${header ? "font-bold" : ""}`}
           style={{
-            gridTemplateColumns: `repeat(${cells.length}, minmax(${TABLE_COLUMN_MIN_WIDTH}, 1fr))`,
+            gridTemplateColumns: resultTableTemplateOf(
+              columnCount ?? cells.length,
+            ),
           }}
         >
           {keyedCellsOf(cells).map((cell) => (

@@ -6,6 +6,9 @@ import {
   isTableSeparatorRow,
   ResultLineText,
   resultLineCellsOf,
+  resultLineIsTableHeaderOf,
+  resultTableColumnCountOf,
+  resultTableTemplateOf,
 } from "./ResultLineText";
 
 describe("resultLineCellsOf", () => {
@@ -64,12 +67,55 @@ describe("isTableSeparatorLine", () => {
   });
 });
 
+describe("resultTableColumnCountOf", () => {
+  it("counts the widest data row and ignores the separator", () => {
+    expect(
+      resultTableColumnCountOf([
+        "| 日付 | 相手先 | 税込金額 |",
+        "| --- | --- | --- |",
+        "| 2026-04-03 | 青葉文具店 |",
+        "人が確かめること",
+      ]),
+    ).toBe(3);
+  });
+});
+
 describe("ResultLineText table layout", () => {
-  it("scrolls the table inside its own box with a minimum column width", () => {
+  const templateOf = (markup: string) =>
+    /grid-template-columns:([^;"]+)/.exec(markup)?.[1];
+
+  it.each([
+    {
+      name: "a row with long text and an empty cell",
+      text: "| 2026-04-03 | 青葉文具店株式会社 本店 |  | 1,320 |",
+    },
+    { name: "a short row", text: "| 日付 | 相手先 | 税込 | 備考 |" },
+  ])("uses the table-wide template for $name", ({ text }) => {
     const markup = renderToStaticMarkup(
-      <ResultLineText text="| 日付 | 相手先 |" />,
+      <ResultLineText text={text} columnCount={4} />,
     );
-    expect(markup).toContain("overflow-x-auto");
-    expect(markup).toContain("minmax(6rem, 1fr)");
+    expect(templateOf(markup)).toBe(resultTableTemplateOf(4));
+  });
+
+  it("keeps the table template when a row has fewer cells than the table", () => {
+    const markup = renderToStaticMarkup(
+      <ResultLineText text="| 日付 | 相手先 |" columnCount={4} />,
+    );
+    expect(templateOf(markup)).toBe("repeat(4, minmax(6rem, 1fr))");
+  });
+
+  it("renders a header row in bold", () => {
+    const markup = renderToStaticMarkup(
+      <ResultLineText text="| 日付 | 相手先 |" header />,
+    );
+    expect(markup).toContain("font-bold");
+  });
+
+  it("marks only the row above a separator as a header", () => {
+    expect([
+      resultLineIsTableHeaderOf(["| 日付 | 相手先 |", "| --- | --- |"], 0),
+      resultLineIsTableHeaderOf(["| 日付 | 相手先 |", "| 2026 | 青葉 |"], 0),
+      resultLineIsTableHeaderOf(["| 日付 | 相手先 |", "| --- | --- |"], 1),
+    ]).toEqual([true, false, false]);
   });
 });
