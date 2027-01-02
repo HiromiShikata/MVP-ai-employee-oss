@@ -23,7 +23,6 @@ export const viewportFor = (width: Width) => ({
   height: width === 1280 ? 800 : 844,
 });
 
-// Full-page PNG named {use case}-{screen}-{width}.png.
 export const shoot = async (
   page: Page,
   useCase: string,

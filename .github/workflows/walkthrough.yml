@@ -1,8 +1,5 @@
 name: Walkthrough
 
-# Manual runs only. Runs the product with seed data and drives it with
-# Playwright at 1280 px and 390 px. No secrets are used: every seed value and
-# the two-factor key are generated inside the job and discarded with it.
 on:
   workflow_dispatch:
     inputs:
