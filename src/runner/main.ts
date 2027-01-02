@@ -8,6 +8,8 @@ import {
   dockerCommandExec,
 } from "@/adapter/workspace/dockerTaskWorkspace";
 import type { TaskWorkspaceFactory } from "@/domain/usecase/adapter-interface/taskWorkspace";
+import { officeTaskPipelinesOf } from "../occupationCatalog/officeTaskPipeline";
+import { OCCUPATION_CATALOG } from "../occupationCatalog/roles";
 import { employeeAiModelsFromEnvironment } from "./employeeAiModelsFromEnvironment";
 import {
   type EmployeeRunnerDependencies,
@@ -29,9 +31,12 @@ function requiredEnv(name: string): string {
 async function main(): Promise<void> {
   const tenantId = requiredEnv("RUNNER_TENANT_ID");
   const employeeId = requiredEnv("RUNNER_EMPLOYEE_ID");
-  const pipelines = JSON.parse(
-    readFileSync(requiredEnv("RUNNER_PIPELINES_PATH"), "utf8"),
-  ) as TaskPipeline[];
+  const pipelines: TaskPipeline[] = [
+    ...(JSON.parse(
+      readFileSync(requiredEnv("RUNNER_PIPELINES_PATH"), "utf8"),
+    ) as TaskPipeline[]),
+    ...officeTaskPipelinesOf(OCCUPATION_CATALOG),
+  ];
   const workspaces: TaskWorkspaceFactory = new DockerTaskWorkspaceFactory({
     image: WORKSPACE_IMAGE,
     hostRoot: mkdtempSync(join(tmpdir(), "aiemp-runner-")),

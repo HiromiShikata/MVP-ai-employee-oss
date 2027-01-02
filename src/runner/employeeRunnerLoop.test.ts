@@ -22,6 +22,8 @@ import {
   planTaskSteps,
   startTaskStepRun,
 } from "@/domain/usecase/taskRunnerUseCase";
+import { officeTaskPipelinesOf } from "@/occupationCatalog/officeTaskPipeline";
+import { OCCUPATION_CATALOG } from "@/occupationCatalog/roles/index";
 
 import {
   type EmployeeRunnerDependencies,
@@ -70,6 +72,8 @@ type WorldOptions = {
   capYen?: number;
   selectedAiModel?: string | null;
   pipeline?: TaskPipeline;
+  pipelines?: readonly TaskPipeline[];
+  occupationId?: string;
   workspace?: TaskWorkspace;
 };
 
@@ -83,6 +87,9 @@ function buildWorld(
     new TestTaskRunnerClock(new Date("2027-01-05T00:00:00.000Z"));
   const repository = new InMemoryTaskRunnerRepository();
   seedTaskRunnerWorld(repository, { tenantId, employeeId, taskIds });
+  if (options.occupationId !== undefined) {
+    repository.employeeOccupationIds.set(employeeId, options.occupationId);
+  }
   if (options.capYen !== undefined) {
     repository.budgets.set(tenantId, {
       tenantId,
@@ -174,12 +181,139 @@ function buildWorld(
     gateway,
     models,
     workspaces,
-    pipelines: [options.pipeline ?? engineerPipeline],
+    pipelines: options.pipelines ?? [options.pipeline ?? engineerPipeline],
     now: clock.now,
     log: () => undefined,
   };
   return { repository, clock, calls, dependencies };
 }
+
+const officeTaskTypeId = "accounting-receipt-invoice-entry";
+const officePipelines: TaskPipeline[] = officeTaskPipelinesOf(
+  OCCUPATION_CATALOG,
+).map((definition) => ({ ...definition, kind: "office" as const }));
+
+function buildOfficeWorld(plan: () => string, work: () => string) {
+  const world = buildWorld(
+    ["task-1"],
+    {
+      plan: () => plan(),
+      work: () => work(),
+      review: () => JSON.stringify({ passed: true, problems: [] }),
+    },
+    { occupationId: "accounting", pipelines: officePipelines },
+  );
+  const task = world.repository.tasks.get("task-1");
+  if (!task) throw new Error("seeded task is missing");
+  world.repository.tasks.set("task-1", { ...task, taskTypeId: null });
+  return world;
+}
+
+describe("runEmployeeLoop with a task that has no task type", () => {
+  it("lets an office employee's AI pick one of the role's task types and delivers with that pipeline", async () => {
+    const world = buildOfficeWorld(
+      () => JSON.stringify({ taskTypeId: officeTaskTypeId }),
+      () =>
+        JSON.stringify({
+          deliverable: "| item | amount |\n| --- | --- |\n| a | 1 |",
+          findings: [],
+        }),
+    );
+    const outcome = await runEmployeeLoop(world.dependencies, {
+      tenantId,
+      employeeId,
+    });
+    expect(outcome).toEqual({ delivered: ["task-1"], held: [] });
+    expect(world.calls[0]?.purpose).toBe("plan");
+    expect(world.calls[0]?.prompt).toContain(`id: ${officeTaskTypeId}`);
+    expect(world.repository.consultations).toEqual([]);
+  });
+
+  it("persists the selected task type before a held task is resumed", async () => {
+    let returnValidDeliverable = false;
+    const world = buildOfficeWorld(
+      () => JSON.stringify({ taskTypeId: officeTaskTypeId }),
+      () =>
+        returnValidDeliverable
+          ? JSON.stringify({
+              deliverable: "| item | amount |\n| --- | --- |\n| a | 1 |",
+              findings: [],
+            })
+          : "{}",
+    );
+
+    const firstOutcome = await runEmployeeLoop(world.dependencies, {
+      tenantId,
+      employeeId,
+    });
+
+    expect(firstOutcome).toEqual({ delivered: [], held: ["task-1"] });
+    expect(world.repository.tasks.get("task-1")?.taskTypeId).toBe(
+      officeTaskTypeId,
+    );
+
+    const heldTask = world.repository.tasks.get("task-1");
+    if (!heldTask) throw new Error("held task is missing");
+    world.repository.tasks.set("task-1", {
+      ...heldTask,
+      status: "waiting",
+      heldReason: null,
+    });
+    world.repository.steps.clear();
+    returnValidDeliverable = true;
+
+    const secondCallStart = world.calls.length;
+    const secondOutcome = await runEmployeeLoop(world.dependencies, {
+      tenantId,
+      employeeId,
+    });
+
+    expect(secondOutcome).toEqual({ delivered: ["task-1"], held: [] });
+    expect(
+      world.calls
+        .slice(secondCallStart)
+        .some((call) => call.purpose === "plan"),
+    ).toBe(false);
+  });
+
+  it("raises an operator consultation when no task type of the role matches", async () => {
+    const world = buildOfficeWorld(
+      () => JSON.stringify({ taskTypeId: null }),
+      () => "unused",
+    );
+    const outcome = await runEmployeeLoop(world.dependencies, {
+      tenantId,
+      employeeId,
+    });
+    expect(outcome).toEqual({ delivered: [], held: ["task-1"] });
+    expect(world.repository.consultations[0]?.reason).toBe("ambiguousRequest");
+  });
+
+  it("holds the task when the AI's choice is not a task type of the role", async () => {
+    const world = buildOfficeWorld(
+      () => JSON.stringify({ taskTypeId: "not-a-task-type" }),
+      () => "unused",
+    );
+    const outcome = await runEmployeeLoop(world.dependencies, {
+      tenantId,
+      employeeId,
+    });
+    expect(outcome).toEqual({ delivered: [], held: ["task-1"] });
+    expect(world.repository.consultations[0]?.reason).toBe(
+      "repeatedStepFailure",
+    );
+  });
+
+  it("keeps refusing a task without a task type for an employee whose role is not an office role", async () => {
+    const world = buildWorld(["task-1"], {});
+    const task = world.repository.tasks.get("task-1");
+    if (!task) throw new Error("seeded task is missing");
+    world.repository.tasks.set("task-1", { ...task, taskTypeId: null });
+    await expect(
+      runEmployeeLoop(world.dependencies, { tenantId, employeeId }),
+    ).rejects.toThrow("仕事の種類がありません");
+  });
+});
 
 describe("runEmployeeLoop change check", () => {
   it("holds a task whose work step changed no file, instead of delivering it", async () => {

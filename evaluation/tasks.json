@@ -154,5 +154,275 @@
       "outcome": "consulted",
       "reason": "ambiguousRequest"
     }
+  },
+  {
+    "id": "accounting-receipt-invoice-entry",
+    "name": "領収書と請求書の入力",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "accounting-payment-reconciliation",
+    "name": "入出金の照合",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "accounting-monthly-summary",
+    "name": "月ごとの集計",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "customer-support-reply-draft",
+    "name": "問い合わせへの返信の案",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "customer-support-faq-organize",
+    "name": "よくある質問の整理",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "customer-support-triage",
+    "name": "判断が要る件の仕分け",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "data-entry-form-input",
+    "name": "申込書や名簿の入力",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "data-entry-table-cleanup",
+    "name": "表の整理と重複の確認",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "data-entry-unreadable-list",
+    "name": "読めない箇所の一覧づくり",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "ec-site-operation-product-entry-copy",
+    "name": "商品の登録と説明文の作成",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "ec-site-operation-price-inventory",
+    "name": "価格と在庫の更新",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "ec-site-operation-source-discrepancy",
+    "name": "資料の食い違いの確認",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "general-affairs-contract-ledger",
+    "name": "契約と期限の台帳づくり",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "general-affairs-supplies-inventory",
+    "name": "備品の在庫と発注の表づくり",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "general-affairs-announcement-draft",
+    "name": "社内のお知らせ文の下書き",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "information-systems-account-access-audit",
+    "name": "アカウントと権限の棚卸",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "information-systems-device-inventory",
+    "name": "パソコンとスマートフォンの台帳づくり",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "information-systems-software-contract-cost-review",
+    "name": "ソフトの契約と費用の見直し",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "it-support-reply-draft",
+    "name": "社内のITの問い合わせへの返信の案",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "it-support-triage",
+    "name": "急ぎの件の仕分け",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "it-support-procedure",
+    "name": "手順書の作成と更新",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "payroll-attendance",
+    "name": "勤怠の集計",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "payroll-calculation",
+    "name": "給与と控除の計算",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "payroll-payslip",
+    "name": "明細の作成",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "sales-administration-order-entry",
+    "name": "注文の入力と受注の一覧づくり",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "sales-administration-quotation",
+    "name": "見積書の作成",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "sales-administration-inventory-delivery",
+    "name": "在庫と納期の確認",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "translation-product-guides",
+    "name": "製品案内と資料の英訳と和訳",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "translation-overseas-email",
+    "name": "海外とのメールの翻訳",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
+  },
+  {
+    "id": "translation-terminology-consistency",
+    "name": "用語集に合わせた言葉の統一",
+    "taskType": "office",
+    "runnable": true,
+    "expect": {
+      "outcome": "delivered"
+    }
   }
 ]

@@ -30,8 +30,20 @@ export class InProcessRunnerGateway implements RunnerGateway {
     );
   }
 
+  public findEmployeeOccupationId(tenantId: string, employeeId: string) {
+    return this.deps.repository.findEmployeeOccupationId(tenantId, employeeId);
+  }
+
   public async findTask(tenantId: string, taskId: string) {
     return this.deps.repository.findTask(tenantId, taskId);
+  }
+
+  public async setTaskType(input: Parameters<RunnerGateway["setTaskType"]>[0]) {
+    return this.deps.repository.setTaskType(
+      input.tenantId,
+      input.taskId,
+      input.taskTypeId,
+    );
   }
 
   public planTaskSteps(input: Parameters<RunnerGateway["planTaskSteps"]>[0]) {

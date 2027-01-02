@@ -77,6 +77,31 @@ describe("HttpRunnerGateway against the runner route", () => {
     ).resolves.toBe("claude-sonnet-5.6");
   });
 
+  it("persists a task type through the runner gateway", async () => {
+    const clock = new TestTaskRunnerClock(new Date("2027-01-05T00:00:00.000Z"));
+    const repository = new InMemoryTaskRunnerRepository();
+    seedTaskRunnerWorld(repository, {
+      tenantId,
+      employeeId,
+      taskIds: ["task-1"],
+    });
+    const gateway = new HttpRunnerGateway({
+      baseUrl: "https://worker.test",
+      token,
+      fetch: routedFetch(repository, clock),
+    });
+
+    await gateway.setTaskType({
+      tenantId,
+      taskId: "task-1",
+      taskTypeId: "accounting-receipt-invoice-entry",
+    });
+
+    expect(repository.tasks.get("task-1")?.taskTypeId).toBe(
+      "accounting-receipt-invoice-entry",
+    );
+  });
+
   it("delivers a task end to end through the same contract the Worker serves", async () => {
     const clock = new TestTaskRunnerClock(new Date("2027-01-05T00:00:00.000Z"));
     const repository = new InMemoryTaskRunnerRepository();

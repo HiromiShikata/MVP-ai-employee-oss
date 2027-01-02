@@ -26,6 +26,8 @@ import type {
   TaskWorkspace,
   TaskWorkspaceFactory,
 } from "@/domain/usecase/adapter-interface/taskWorkspace";
+import type { OccupationDefinition } from "@/occupationCatalog/occupationDefinition";
+import { OCCUPATION_CATALOG } from "@/occupationCatalog/roles/index";
 import {
   type PlanReply,
   parsePlanReply,
@@ -38,6 +40,12 @@ import {
   REVIEW_REPLY_SCHEMA,
   SUPPORT_ANSWER_REPLY_SCHEMA,
 } from "./employeeReplySchemas";
+import { workOnOfficeTask } from "./officeTaskFlow";
+import {
+  officeTaskTypeChoicePromptOf,
+  officeTaskTypeChoiceSchemaOf,
+  parseOfficeTaskTypeChoice,
+} from "./officeTaskTypeChoice";
 import type {
   RunnerGateway,
   RunnerReviewInput,
@@ -101,6 +109,22 @@ export async function runEmployeeLoop(
   }
 }
 
+async function officeOccupationOf(
+  deps: EmployeeRunnerDependencies,
+  tenantId: string,
+  task: Task,
+): Promise<OccupationDefinition | null> {
+  const occupationId = await deps.gateway.findEmployeeOccupationId(
+    tenantId,
+    task.employeeId,
+  );
+  if (occupationId === null) return null;
+  return (
+    OCCUPATION_CATALOG.find((occupation) => occupation.id === occupationId) ??
+    null
+  );
+}
+
 function pipelineOf(
   deps: EmployeeRunnerDependencies,
   taskTypeId: string,
@@ -119,9 +143,75 @@ async function workOnTask(
   tenantId: string,
   claimedTask: Task,
 ): Promise<"delivered" | "held"> {
-  if (claimedTask.taskTypeId === null)
-    throw new Error("仕事の種類がありません");
+  if (claimedTask.taskTypeId === null) {
+    const occupation = await officeOccupationOf(deps, tenantId, claimedTask);
+    if (!occupation) throw new Error("仕事の種類がありません");
+    const choiceUsages: RunnerUsage[] = [];
+    let chosenTaskTypeId: string | null;
+    try {
+      const reply = await callAi(
+        deps,
+        tenantId,
+        claimedTask,
+        "plan",
+        officeTaskTypeChoicePromptOf(occupation, claimedTask),
+        null,
+        choiceUsages,
+        officeTaskTypeChoiceSchemaOf(occupation),
+      );
+      chosenTaskTypeId = parseOfficeTaskTypeChoice(reply, occupation);
+    } catch (error) {
+      await raise(
+        deps,
+        tenantId,
+        claimedTask.id,
+        "repeatedStepFailure",
+        `仕事の種類の選択の応答が形の規則に合いませんでした: ${messageOf(error)}`,
+        choiceUsages,
+      );
+      return "held";
+    }
+    if (chosenTaskTypeId === null) {
+      await raise(
+        deps,
+        tenantId,
+        claimedTask.id,
+        "ambiguousRequest",
+        "依頼の内容が、この社員の仕事の種類のどれにも当たりませんでした。",
+        choiceUsages,
+      );
+      return "held";
+    }
+    await deps.gateway.setTaskType({
+      tenantId,
+      taskId: claimedTask.id,
+      taskTypeId: chosenTaskTypeId,
+    });
+    return workOnTask(deps, tenantId, {
+      ...claimedTask,
+      taskTypeId: chosenTaskTypeId,
+    });
+  }
   const pipeline = pipelineOf(deps, claimedTask.taskTypeId);
+  if (pipeline.kind === "office") {
+    return workOnOfficeTask({
+      gateway: deps.gateway,
+      tenantId,
+      task: claimedTask,
+      pipeline,
+      ask: ({ purpose, prompt, schema, usages }) =>
+        callAi(
+          deps,
+          tenantId,
+          claimedTask,
+          purpose,
+          prompt,
+          null,
+          usages,
+          schema,
+        ),
+    });
+  }
   let pendingUsages: RunnerUsage[] = [];
   let steps = await deps.gateway.listSteps(tenantId, claimedTask.id);
   const resumed = steps.length > 0;
@@ -762,7 +852,7 @@ async function executeStep(input: {
         what: "検査",
       });
       reviews.push({ reviewer: "ai-review", ...aiReview });
-    } else {
+    } else if (pipeline.kind === "support") {
       const answer = parseSupportAnswerReply(worked[worked.length - 1] ?? "{}");
       reviews.push(citationReviewOf(answer, pipeline.sources));
     }

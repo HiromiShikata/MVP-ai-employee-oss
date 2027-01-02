@@ -13,6 +13,13 @@ import {
   type TaskProgressResult,
   taskResultLines,
 } from "../../../shared/domain/types";
+import {
+  isTableSeparatorLine,
+  ResultLineText,
+  resultLineIsTableHeaderOf,
+  resultTableColumnCountOf,
+} from "./ResultLineText";
+import { reviewerDisplayNameOf } from "./reviewerDisplayName";
 
 type LineRange = { startLine: number; endLine: number };
 
@@ -57,10 +64,15 @@ export function TaskResultView({
     initialDrafts.map((draft, key) => ({ ...draft, key })),
   );
   const [nextKey, setNextKey] = useState(initialDrafts.length);
-  const lines = taskResultLines(result.body).map((text, index) => ({
-    number: index + 1,
-    text,
-  }));
+  const rawLines = taskResultLines(result.body);
+  const tableColumnCount = resultTableColumnCountOf(rawLines);
+  const lines = rawLines
+    .map((text, index) => ({
+      number: index + 1,
+      text,
+      header: resultLineIsTableHeaderOf(rawLines, index),
+    }))
+    .filter((line) => !isTableSeparatorLine(line.text));
   const add = () => {
     if (!selection || !body.trim()) return;
     setDrafts([...drafts, { ...selection, body: body.trim(), key: nextKey }]);
@@ -89,7 +101,7 @@ export function TaskResultView({
       </div>
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
         <div className="grid min-w-0 content-start gap-4">
-          <ol className="grid rounded-lg border border-border">
+          <ol className="grid min-w-0 overflow-x-auto rounded-lg border border-border">
             {lines.map((line) => {
               const selected =
                 selection !== null &&
@@ -98,7 +110,7 @@ export function TaskResultView({
               return (
                 <li
                   key={line.number}
-                  className={`grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 ${
+                  className={`grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 border-t border-border first:border-t-0 ${
                     selected ? "bg-state-info-tint" : ""
                   }`}
                 >
@@ -123,9 +135,11 @@ export function TaskResultView({
                       {line.number}
                     </span>
                   )}
-                  <span className="whitespace-pre-wrap py-1 pr-2 wrap-anywhere">
-                    {line.text || " "}
-                  </span>
+                  <ResultLineText
+                    text={line.text}
+                    columnCount={tableColumnCount}
+                    header={line.header}
+                  />
                 </li>
               );
             })}
@@ -254,7 +268,7 @@ export function TaskResultView({
                 >
                   <span className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-bold wrap-anywhere">
-                      {review.reviewer}
+                      {reviewerDisplayNameOf(review.reviewer)}
                     </span>
                     <StatusChip
                       tone={review.status === "passed" ? "working" : "stopped"}

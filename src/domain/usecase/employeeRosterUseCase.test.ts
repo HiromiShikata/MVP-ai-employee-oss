@@ -19,7 +19,11 @@ import {
   employeeContractList,
   employeeWorkExpiredDelete,
 } from "./employeeContractUseCase";
-import { employeeHire, occupationOfferList } from "./employeeHireUseCase";
+import {
+  employeeHire,
+  freeEmployeeNameOf,
+  occupationOfferList,
+} from "./employeeHireUseCase";
 import {
   employeeInstructionGet,
   employeeInstructionUpdate,
@@ -174,6 +178,18 @@ class FakeRoster implements EmployeeRosterRepository {
         monthlySalaryYen: 140000,
         employeeCost: null,
       },
+      {
+        id: "accounting",
+        name: "経理",
+        monthlySalaryYen: 150000,
+        employeeCost: null,
+      },
+      {
+        id: "seed-engineer",
+        name: "Engineer",
+        monthlySalaryYen: 160000,
+        employeeCost: null,
+      },
     ];
   }
   async listTasks(_tenantId: string, employeeIds: string[]) {
@@ -270,6 +286,17 @@ for (const [label, permission] of [
 }
 
 describe("employee roster use cases", () => {
+  it("offers catalog occupations only", async () => {
+    const result = await occupationOfferList(
+      deps(new FakeRoster()),
+      actor("employment_contract_management"),
+    );
+
+    expect(result.occupations.map((occupation) => occupation.id)).toEqual([
+      "accounting",
+    ]);
+  });
+
   it("exports visible passed and delivered work while active, ending, or retrievable", async () => {
     const roster = new FakeRoster();
     roster.entries[1].contract.endedAt = "2026-12-31T15:00:00.000Z";
@@ -426,7 +453,7 @@ describe("employee roster use cases", () => {
       { occupationId: "occupation-a", count: 2, organizationId: "own" },
     );
     expect(result).toHaveLength(2);
-    expect(result.map((e) => e.name)).toEqual(["Analyst 5", "Analyst 6"]);
+    expect(result.map((e) => e.name)).toEqual(["Analyst", "Analyst 2"]);
     expect(roster.hired).toHaveLength(2);
     expect(
       roster.hired.every(
@@ -638,5 +665,16 @@ describe("employee roster use cases", () => {
     await expect(
       employeeCardList(deps(new FakeRoster()), superAdmin),
     ).rejects.toMatchObject({ kind: "forbidden" });
+  });
+});
+
+describe("freeEmployeeNameOf", () => {
+  it.each([
+    { taken: [], expected: "Analyst" },
+    { taken: ["Analyst", "Employee e-own"], expected: "Analyst 2" },
+    { taken: ["Analyst", "Analyst 2"], expected: "Analyst 3" },
+    { taken: ["Analyst 3"], expected: "Analyst" },
+  ])("names a hire given taken names $taken", ({ taken, expected }) => {
+    expect(freeEmployeeNameOf("Analyst", new Set(taken))).toBe(expected);
   });
 });

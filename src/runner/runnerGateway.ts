@@ -37,11 +37,20 @@ export interface RunnerGateway {
     tenantId: string,
     employeeId: string,
   ): Promise<OperatorSelectableAiModelName | null>;
+  findEmployeeOccupationId(
+    tenantId: string,
+    employeeId: string,
+  ): Promise<string | null>;
   claimNextTask(
     tenantId: string,
     employeeId: string,
   ): Promise<RunnerClaimedTask | null>;
   findTask(tenantId: string, taskId: string): Promise<Task | null>;
+  setTaskType(input: {
+    tenantId: string;
+    taskId: string;
+    taskTypeId: string;
+  }): Promise<void>;
   planTaskSteps(input: {
     tenantId: string;
     taskId: string;

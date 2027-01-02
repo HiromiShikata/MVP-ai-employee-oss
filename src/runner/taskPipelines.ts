@@ -1,3 +1,8 @@
+import {
+  OFFICE_REVIEWER,
+  type OfficeTaskPipelineDefinition,
+} from "../occupationCatalog/officeTaskPipeline";
+
 export type MutationCheck = {
   file: string;
   find: string;
@@ -19,11 +24,15 @@ export type SupportTaskPipeline = {
   sources: readonly SupportSource[];
 };
 
-export type TaskPipeline = EngineerTaskPipeline | SupportTaskPipeline;
+export type TaskPipeline =
+  EngineerTaskPipeline | SupportTaskPipeline | OfficeTaskPipelineDefinition;
 
 export function requiredReviewersOf(pipeline: TaskPipeline): string[] {
   if (pipeline.kind === "support") {
     return ["citation-check"];
+  }
+  if (pipeline.kind === "office") {
+    return [OFFICE_REVIEWER];
   }
   return pipeline.mutation
     ? ["change-check", "check-command", "mutation-check", "ai-review"]
