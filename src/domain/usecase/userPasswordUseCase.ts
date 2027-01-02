@@ -8,6 +8,7 @@ import {
 } from "../entity/token";
 import { PASSWORD_MINIMUM_LENGTH, userEmailNormalize } from "../entity/user";
 import { hashPassword, verifyPassword } from "../password";
+import type { UserRepository } from "./adapter-interface/repository/userRepository";
 import type { Dependencies } from "./dependencies";
 
 export function userPasswordValidate(password: string): void {
@@ -65,8 +66,12 @@ export async function userPasswordResetConfirm(
   await dependencies.sessions.deleteByUserId(userId);
 }
 
+export type UserPasswordChangeDependencies = {
+  users: Pick<UserRepository, "findById" | "updatePasswordHash">;
+};
+
 export async function userPasswordChange(
-  dependencies: Dependencies,
+  dependencies: UserPasswordChangeDependencies,
   actor: Actor,
   currentPassword: string,
   newPassword: string,

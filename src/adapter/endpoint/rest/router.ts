@@ -50,6 +50,7 @@ import {
   userNotificationRead,
 } from "../../../domain/usecase/userNotificationUseCase";
 import {
+  userPasswordChange,
   userPasswordResetConfirm,
   userPasswordResetRequest,
 } from "../../../domain/usecase/userPasswordUseCase";
@@ -292,6 +293,27 @@ export const PROTECTED_ROUTES: ProtectedRoute[] = [
           email: requestBodyBoolean(body, "email"),
         }),
       );
+    },
+  },
+  {
+    method: "PUT",
+    pattern: /^\/api\/profile\/password$/,
+    handle: async ({ request, dependencies }, actor) => {
+      const body = await requestBodyRead(request);
+      await userPasswordChange(
+        dependencies,
+        actor,
+        requestBodyString(body, "currentPassword"),
+        requestBodyString(body, "newPassword"),
+      );
+      await audit(
+        dependencies,
+        actor,
+        "user_password.change",
+        "User",
+        actor.id,
+      );
+      return responseEmpty();
     },
   },
   {
