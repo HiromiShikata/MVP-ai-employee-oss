@@ -1,3 +1,5 @@
+import { AiModelEmployeeChatReplyWriter } from "../adapter/employee-chat/aiModelEmployeeChatReplyWriter";
+import { UnavailableEmployeeChatReplyWriter } from "../adapter/employee-chat/unavailableEmployeeChatReplyWriter";
 import { responseError, responseJson } from "../adapter/endpoint/rest/response";
 import { routePatternOf, routeRequest } from "../adapter/endpoint/rest/router";
 import { handleRunnerRoute } from "../adapter/endpoint/rest/routes/runnerRoutes";
@@ -5,14 +7,23 @@ import {
   operatorMailSenderOf,
   reportUnhandledError,
 } from "../adapter/error-report/reportUnhandledError";
+import { WebCryptoExternalServiceTokenSealer } from "../adapter/external-service/externalServiceTokenSealer";
+import { SlackExternalServiceClient } from "../adapter/external-service/slack/slackClient";
 import { AwsSesMailer } from "../adapter/mail/awsSesMailer";
 import { ConsoleMailer } from "../adapter/mail/consoleMailer";
 import { UnavailableMailer } from "../adapter/mail/unavailableMailer";
 import { D1AuditLogRepository } from "../adapter/repository/d1/d1AuditLogRepository";
+import { D1ChatIdentityPromptRepository } from "../adapter/repository/d1/d1ChatIdentityPromptRepository";
 import { D1CustomerConsultationInboxRepository } from "../adapter/repository/d1/d1CustomerConsultationInboxRepository";
 import { D1CustomerConsultationRepository } from "../adapter/repository/d1/d1CustomerConsultationRepository";
+import { D1EmployeeChatMessageRepository } from "../adapter/repository/d1/d1EmployeeChatMessageRepository";
+import { D1EmployeeChatRepository } from "../adapter/repository/d1/d1EmployeeChatRepository";
+import { D1EmployeeExternalServiceAccountRepository } from "../adapter/repository/d1/d1EmployeeExternalServiceAccountRepository";
+import { D1EmployeeNameRepository } from "../adapter/repository/d1/d1EmployeeNameRepository";
 import { D1EmployeeRepository } from "../adapter/repository/d1/d1EmployeeRepository";
 import { D1EmployeeRosterRepository } from "../adapter/repository/d1/d1EmployeeRosterRepository";
+import { D1ExternalServiceOAuthStateRepository } from "../adapter/repository/d1/d1ExternalServiceOAuthStateRepository";
+import { D1ExternalServiceReceivedEventRepository } from "../adapter/repository/d1/d1ExternalServiceReceivedEventRepository";
 import { D1FileImportRepository } from "../adapter/repository/d1/d1FileImportRepository";
 import { D1OperatorConsultationRepository } from "../adapter/repository/d1/d1OperatorConsultationRepository";
 import { D1OperatorCostRepository } from "../adapter/repository/d1/d1OperatorCostRepository";
@@ -37,14 +48,20 @@ import { D1TenantRepository } from "../adapter/repository/d1/d1TenantRepository"
 import { D1TwoFactorCredentialRepository } from "../adapter/repository/d1/d1TwoFactorCredentialRepository";
 import { D1TwoFactorLoginChallengeRepository } from "../adapter/repository/d1/d1TwoFactorLoginChallengeRepository";
 import { D1TwoFactorRecoveryCodeRepository } from "../adapter/repository/d1/d1TwoFactorRecoveryCodeRepository";
+import { D1UserExternalServiceAccountRepository } from "../adapter/repository/d1/d1UserExternalServiceAccountRepository";
 import { D1UserInvitationRepository } from "../adapter/repository/d1/d1UserInvitationRepository";
 import { D1UserNotificationRepository } from "../adapter/repository/d1/d1UserNotificationRepository";
 import { D1UserRepository } from "../adapter/repository/d1/d1UserRepository";
 import { WebCryptoTwoFactorSecretSealer } from "../adapter/twoFactorSecretSealer";
 import { DomainError } from "../domain/entity/domainError";
 import type { Mailer } from "../domain/usecase/adapter-interface/mailer";
+import type { ChatDependencies } from "../domain/usecase/chatDependencies";
 import type { Dependencies } from "../domain/usecase/dependencies";
+import { employeeChatBackfill } from "../domain/usecase/employeeChatBackfillUseCase";
+import { employeeChatTaskStarterOf } from "../domain/usecase/employeeChatTaskStarter";
 import { employeeWorkExpiredDelete } from "../domain/usecase/employeeContractUseCase";
+import { answerPendingOperatorConsultations } from "../domain/usecase/operatorConsultationReplyUseCase";
+import { employeeAiModelFromEnvironment } from "./employeeAiModelFromEnvironment";
 
 export interface Env {
   ASSETS: Fetcher;
@@ -58,6 +75,19 @@ export interface Env {
   OPERATOR_EMAIL?: string;
   TWO_FACTOR_SECRET_KEY?: string;
   RUNNER_TOKEN?: string;
+  EXTERNAL_SERVICE_TOKEN_KEY?: string;
+  SLACK_CLIENT_ID?: string;
+  SLACK_CLIENT_SECRET?: string;
+  SLACK_SIGNING_SECRET?: string;
+  SLACK_AUTHORIZE_URL?: string;
+  SLACK_API_BASE_URL?: string;
+  EMPLOYEE_AI_PROVIDER?: string;
+  OPENAI_API_KEY?: string;
+  OPENAI_BASE_URL?: string;
+  ANTHROPIC_API_KEY?: string;
+  ANTHROPIC_BASE_URL?: string;
+  EMPLOYEE_AI_PRICES?: string;
+  CHAT_ENABLED?: string;
   TASK_REVISION_ENABLED?: string;
 }
 
@@ -95,7 +125,7 @@ export function dependenciesOf(env: Env, origin: string): Dependencies {
     operatorNoticeMailer: mailerOf(env),
     operatorEmail: env.OPERATOR_EMAIL ?? null,
   };
-  return {
+  const dependencies: Omit<Dependencies, "chat"> = {
     users: new D1UserRepository(env.DB),
     sessions: new D1SessionRepository(env.DB),
     userInvitations: new D1UserInvitationRepository(env.DB),
@@ -144,9 +174,89 @@ export function dependenciesOf(env: Env, origin: string): Dependencies {
     operatorCosts: new D1OperatorCostRepository(env.DB),
     taskRunner,
   };
+  return {
+    ...dependencies,
+    chat: {
+      ...chatDependenciesOf(env),
+      taskStarter: employeeChatTaskStarterOf(dependencies),
+    },
+  };
+}
+
+function chatDependenciesOf(env: Env): Omit<ChatDependencies, "taskStarter"> {
+  const ai = employeeAiModelFromEnvironment(env);
+  return {
+    chats: new D1EmployeeChatRepository(env.DB),
+    chatMessages: new D1EmployeeChatMessageRepository(env.DB),
+    employeeAccounts: new D1EmployeeExternalServiceAccountRepository(env.DB),
+    userAccounts: new D1UserExternalServiceAccountRepository(env.DB),
+    oauthStates: new D1ExternalServiceOAuthStateRepository(env.DB),
+    receivedEvents: new D1ExternalServiceReceivedEventRepository(env.DB),
+    identityPrompts: new D1ChatIdentityPromptRepository(env.DB),
+    employeeNames: new D1EmployeeNameRepository(env.DB),
+    externalServiceClients: {
+      slack: new SlackExternalServiceClient({
+        clientId: env.SLACK_CLIENT_ID ?? null,
+        clientSecret: env.SLACK_CLIENT_SECRET ?? null,
+        authorizeUrl:
+          env.SLACK_AUTHORIZE_URL ?? "https://slack.com/oauth/v2/authorize",
+        apiBaseUrl: env.SLACK_API_BASE_URL ?? "https://slack.com/api",
+      }),
+    },
+    tokenSealer: new WebCryptoExternalServiceTokenSealer(
+      env.EXTERNAL_SERVICE_TOKEN_KEY,
+    ),
+    replyWriter: env.EMPLOYEE_AI_PROVIDER
+      ? new AiModelEmployeeChatReplyWriter(ai.model, ai.modelName)
+      : new UnavailableEmployeeChatReplyWriter(),
+    slackSigningSecret: env.SLACK_SIGNING_SECRET ?? null,
+  };
 }
 
 const RETIRED_EMPLOYEE_WORK_DELETE_CRON = "0 15 * * *";
+const OPERATOR_CONSULTATION_REPLY_CRON = "* * * * *";
+
+async function answerOperatorConsultations(env: Env): Promise<void> {
+  const ai = employeeAiModelFromEnvironment(env);
+  await answerPendingOperatorConsultations({
+    repository: new D1TaskRunnerRepository(env.DB),
+    model: ai.model,
+    modelName: ai.modelName,
+    now: () => new Date(),
+    newId: () => crypto.randomUUID(),
+  });
+}
+
+async function backfillEmployeeChats(env: Env): Promise<void> {
+  const dependencies = dependenciesOf(env, "");
+  const pending =
+    await dependencies.chat.employeeAccounts.listPendingBackfills();
+  const accountIds = [...new Set(pending.map((item) => item.accountId))];
+  for (const accountId of accountIds) {
+    const item = pending.find((candidate) => candidate.accountId === accountId);
+    if (!item) continue;
+    const account = await dependencies.chat.employeeAccounts.findById(
+      item.tenantId,
+      item.accountId,
+    );
+    if (!account) continue;
+    try {
+      await employeeChatBackfill(
+        dependencies,
+        account,
+        item.disconnectedAt,
+        item.channelId,
+      );
+      await dependencies.chat.employeeAccounts.completeBackfill(item.id);
+    } catch (error) {
+      await reportUnhandledError(
+        env,
+        `Slack history backfill (${account.id})`,
+        error,
+      );
+    }
+  }
+}
 
 async function retiredEmployeeWorkDelete(env: Env): Promise<void> {
   try {
@@ -188,11 +298,33 @@ async function sendOperatorErrorDigest(env: Env): Promise<void> {
   }
 }
 
+function chatEnabledOf(env: Env): boolean {
+  return env.CHAT_ENABLED === "true";
+}
+
+function isChatRoute(pathname: string): boolean {
+  return (
+    pathname === "/api/chats" ||
+    pathname.startsWith("/api/chats/") ||
+    /^\/api\/employees\/[^/]+\/chats(?:\/|$)/.test(pathname) ||
+    (pathname.startsWith("/api/employees/") &&
+      (pathname.includes("/external-service-accounts") ||
+        pathname.includes("/external-services/"))) ||
+    pathname.startsWith("/api/user-external-services/") ||
+    pathname.startsWith("/api/external-services/slack/")
+  );
+}
+
 export async function handleRequest(
   request: Request,
   env: Env,
+  executionContext?: ExecutionContext,
 ): Promise<Response> {
   const url = new URL(request.url);
+  const chatEnabled = chatEnabledOf(env);
+  if (!chatEnabled && isChatRoute(url.pathname)) {
+    return responseError(new DomainError("not_found", "見つかりません"));
+  }
   if (url.pathname.startsWith("/runner/")) {
     const tasks = new D1TaskRepository(env.DB);
     const runnerResponse = await handleRunnerRoute(request, {
@@ -213,6 +345,10 @@ export async function handleRequest(
       url,
       dependencies: dependenciesOf(env, url.origin),
       secureCookie: env.ENVIRONMENT !== "local",
+      chatEnabled,
+      executionContext,
+      reportUnhandledError: (place, error) =>
+        reportUnhandledError(env, place, error),
     });
   } catch (error) {
     if (error instanceof DomainError) return responseError(error);
@@ -231,10 +367,20 @@ export async function handleRequest(
 }
 
 export default {
-  fetch(request: Request, env: Env): Promise<Response> {
-    return handleRequest(request, env);
+  fetch(
+    request: Request,
+    env: Env,
+    executionContext: ExecutionContext,
+  ): Promise<Response> {
+    return handleRequest(request, env, executionContext);
   },
   async scheduled(controller: ScheduledController, env: Env): Promise<void> {
+    if (controller.cron === OPERATOR_CONSULTATION_REPLY_CRON) {
+      if (!chatEnabledOf(env)) return;
+      await backfillEmployeeChats(env);
+      await answerOperatorConsultations(env);
+      return;
+    }
     if (controller.cron === RETIRED_EMPLOYEE_WORK_DELETE_CRON) {
       await retiredEmployeeWorkDelete(env);
       return;

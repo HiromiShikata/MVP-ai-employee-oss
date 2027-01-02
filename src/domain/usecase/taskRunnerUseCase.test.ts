@@ -10,6 +10,7 @@ import {
   claimNextTask,
   deliverTaskResult,
   finishTaskStepRun,
+  planTaskRevisionSteps,
   planTaskSteps,
   raiseOperatorConsultation,
   recordTaskResult,
@@ -195,6 +196,44 @@ describe("planTaskSteps", () => {
       (await repository.findTask(tenantId, "task-1"))?.estimatedFinishAt,
     ).toBe("2027-01-05T00:30:00.000Z");
   });
+});
+
+describe("planTaskRevisionSteps", () => {
+  it.each([
+    {
+      case: "an empty plan",
+      estimatedMinutes: 10,
+      steps: [],
+    },
+    {
+      case: "an estimate of zero minutes",
+      estimatedMinutes: 0,
+      steps: [{ kind: "work" as const, instruction: "x" }],
+    },
+    {
+      case: "a fractional estimate",
+      estimatedMinutes: 1.5,
+      steps: [{ kind: "work" as const, instruction: "x" }],
+    },
+  ])(
+    "refuses $case as an invalid revision plan",
+    async ({ estimatedMinutes, steps }) => {
+      const { deps } = setup();
+      await claimNextTask(deps, { tenantId, employeeId });
+      await expect(
+        planTaskRevisionSteps(deps, {
+          tenantId,
+          taskId: "task-1",
+          estimatedMinutes,
+          steps,
+          revisionRequestIds: [],
+        }),
+      ).rejects.toThrow(DomainError);
+      expect((await deps.repository.listSteps(tenantId, "task-1")).length).toBe(
+        0,
+      );
+    },
+  );
 });
 
 describe("step runs", () => {

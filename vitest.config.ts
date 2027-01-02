@@ -20,6 +20,12 @@ function findSharedServerFiles(): string[] {
 }
 
 const sharedServerFiles = findSharedServerFiles();
+const isolatedSharedServerFiles = sharedServerFiles.filter((path) =>
+  path.endsWith("/chat-external-service.integration.test.ts"),
+);
+const pooledSharedServerFiles = sharedServerFiles.filter(
+  (path) => !isolatedSharedServerFiles.includes(path),
+);
 
 export default defineConfig({
   resolve: {
@@ -48,11 +54,22 @@ export default defineConfig({
         extends: true,
         test: {
           name: "shared-server",
-          include: sharedServerFiles,
+          include: pooledSharedServerFiles,
           isolate: false,
           fileParallelism: false,
           maxWorkers: 1,
           sequence: { groupOrder: 1 },
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "shared-server-isolated",
+          include: isolatedSharedServerFiles,
+          isolate: true,
+          fileParallelism: false,
+          maxWorkers: 1,
+          sequence: { groupOrder: 2 },
         },
       },
     ],

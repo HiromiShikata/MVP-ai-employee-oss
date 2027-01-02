@@ -27,6 +27,7 @@ export class D1TaskContextRepository implements TaskContextRepository {
     tenantId: string;
     taskId: string;
     organizationIds: string[] | null;
+    viewerUserId: string;
     includeMessages: boolean;
   }): Promise<TaskContext | null> {
     const scope = d1OrganizationScope(
@@ -57,7 +58,12 @@ export class D1TaskContextRepository implements TaskContextRepository {
       neighbor("<", "DESC"),
       neighbor(">", "ASC"),
       criteria.includeMessages
-        ? this.messagesAround(criteria.tenantId, task, criteria.organizationIds)
+        ? this.messagesAround(
+            criteria.tenantId,
+            task,
+            criteria.organizationIds,
+            criteria.viewerUserId,
+          )
         : Promise.resolve([]),
     ]);
     return { previous, next, messages };
@@ -67,13 +73,20 @@ export class D1TaskContextRepository implements TaskContextRepository {
     tenantId: string,
     task: AnchorTask,
     organizationIds: string[] | null,
+    viewerUserId: string,
   ): Promise<TaskContextMessage[]> {
     const scope = d1OrganizationScope("c.organization_id", organizationIds);
     const anchor = await this.database
       .prepare(
-        `SELECT m.id, m.employee_chat_id AS chatId, m.created_at AS createdAt FROM employee_chat_messages m JOIN employee_chats c ON c.tenant_id = m.tenant_id AND c.id = m.employee_chat_id WHERE m.tenant_id = ? AND (m.id = ? OR m.task_id = ?)${scope.sql} ORDER BY m.created_at, m.id LIMIT 1`,
+        `SELECT m.id, m.employee_chat_id AS chatId, m.created_at AS createdAt FROM employee_chat_messages m JOIN employee_chats c ON c.tenant_id = m.tenant_id AND c.id = m.employee_chat_id WHERE m.tenant_id = ? AND (m.id = ? OR m.task_id = ?)${scope.sql} AND (c.direct_user_id IS NULL OR c.direct_user_id = ?) ORDER BY m.created_at, m.id LIMIT 1`,
       )
-      .bind(tenantId, task.sourceMessageId, task.id, ...scope.binds)
+      .bind(
+        tenantId,
+        task.sourceMessageId,
+        task.id,
+        ...scope.binds,
+        viewerUserId,
+      )
       .first<AnchorMessage>();
     if (!anchor) return [];
     const around = async (
@@ -83,9 +96,16 @@ export class D1TaskContextRepository implements TaskContextRepository {
     ) => {
       const rows = await this.database
         .prepare(
-          `${SELECT_MESSAGE} AND (m.created_at, m.id) ${comparison} (?, ?) ORDER BY m.created_at ${order}, m.id ${order} LIMIT ?`,
+          `${SELECT_MESSAGE} AND (m.created_at, m.id) ${comparison} (?, ?) AND (c.direct_user_id IS NULL OR c.direct_user_id = ?) ORDER BY m.created_at ${order}, m.id ${order} LIMIT ?`,
         )
-        .bind(tenantId, anchor.chatId, anchor.createdAt, anchor.id, limit)
+        .bind(
+          tenantId,
+          anchor.chatId,
+          anchor.createdAt,
+          anchor.id,
+          viewerUserId,
+          limit,
+        )
         .all<TaskContextMessage>();
       return rows.results;
     };

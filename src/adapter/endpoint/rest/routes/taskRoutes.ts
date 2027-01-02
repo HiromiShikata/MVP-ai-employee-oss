@@ -32,6 +32,14 @@ const pageOf = (url: URL) => ({
   offset: Number(url.searchParams.get("offset") ?? 0),
 });
 
+export function requestedVersionOf(value: string | null): number | null {
+  if (value === null || value === "latest") return null;
+  if (!/^[1-9][0-9]*$/.test(value)) {
+    throw new DomainError("invalid", "成果の版の指定が正しくありません");
+  }
+  return Number(value);
+}
+
 export const taskRoutes: {
   method: string;
   pattern: RegExp;
@@ -111,11 +119,9 @@ export const taskRoutes: {
           {
             asOf: c.url.searchParams.get("asOf"),
             version:
-              c.url.searchParams.get("version") === "latest"
-                ? null
-                : c.url.searchParams.has("version")
-                  ? Number(c.url.searchParams.get("version"))
-                  : null,
+              c.dependencies.taskRevisionEnabled === true
+                ? requestedVersionOf(c.url.searchParams.get("version"))
+                : null,
           },
         ),
       ),

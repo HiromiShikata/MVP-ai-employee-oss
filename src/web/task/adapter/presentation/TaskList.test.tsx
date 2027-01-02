@@ -1,5 +1,5 @@
 import { JSDOM } from "jsdom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", {
   url: "http://localhost/",
@@ -16,7 +16,10 @@ const { cleanup, render, screen } = await import("@testing-library/react");
 import type { Task } from "../../../shared/domain/types";
 import { TaskList } from "./TaskList";
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 type TaskListItem = Task & {
   employeeName: string;
@@ -90,6 +93,8 @@ describe("TaskList", () => {
   });
 
   it("shows month and day for a finish date that is not today and omits the finish time when null", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-30T12:00:00.000Z"));
     renderList([
       task({ id: "future", estimatedFinishAt: "2027-01-02T09:10:00.000Z" }),
       task({ id: "none", estimatedFinishAt: null }),

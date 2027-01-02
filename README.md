@@ -34,6 +34,12 @@ Secrets used by the workflow, stored as GitHub repository secrets with these nam
 
 Runtime secrets are not stored in GitHub. Set them on the Worker of each environment with `npx wrangler secret put <NAME> --env <staging|production>`, for example `TWO_FACTOR_SECRET_KEY` (see Running locally for the list).
 
+The chat feature also reads `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`, and `EXTERNAL_SERVICE_TOKEN_KEY`.
+
+AI employee chat can be configured with `EMPLOYEE_AI_PROVIDER`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, and `EMPLOYEE_AI_PRICES`. The provider is `openai` or `anthropic`, and the models are `gpt-6-luna` and `claude-sonnet-5.6` respectively. `EMPLOYEE_AI_PRICES` uses the same JSON format as the price file.
+
+Chat is enabled only when `CHAT_ENABLED` is the string `true`. Any other value, or no value, disables it. `wrangler.jsonc` sets it to `false` at the top level and in each of the `staging` and `production` environments, because wrangler does not inherit vars into an environment. `wrangler.local.jsonc` sets it to `true` for local development. The Slack and AI secrets above are set per environment with `npx wrangler secret put <NAME> --env <staging|production>`, the same as `TWO_FACTOR_SECRET_KEY`.
+
 ## Screens
 
 | Screen | URL | Required scope | Status |
@@ -45,10 +51,10 @@ Runtime secrets are not stored in GitHub. Set them on the Worker of each environ
 | Recruitment | `/employees/new` | Recruitment and contracts | Implemented |
 | One employee | `/employees/{number}` | View work | Implemented |
 | Assigned work | `/employees/{number}/instruction` | Manage AI employees | Implemented |
-| Employee account | `/employees/{number}/accounts` | Manage AI employees | Not implemented |
+| Employee account | `/employees/{number}/accounts` | Manage AI employees | Implemented |
 | Task list | `/tasks` | View work | Implemented |
 | One task | `/tasks/{number}` | View work | Implemented |
-| Conversation | `/chats/{number}` | View work | Implemented (empty state) |
+| Conversation | `/chats`, `/chats/{number}`, `/chats?employee={number}` | View work | Implemented |
 | Consultation list | `/consultations` | Request work | Implemented |
 | Consultation | `/consultations/{number}` | Request work | Implemented |
 | Contracts and billing | `/contracts` | Recruitment and contracts | Implemented |

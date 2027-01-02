@@ -3,7 +3,7 @@
   "name": "mvp-ai-employee",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "vars": { "APP_ORIGIN": "http://localhost:8787" },
+  "vars": { "APP_ORIGIN": "http://localhost:8787", "CHAT_ENABLED": "true" },
   "assets": {
     "directory": "./dist/web",
     "not_found_handling": "single-page-application",
@@ -16,6 +16,7 @@
       "database_id": "NOT_PROVISIONED"
     }
   ],
+  "triggers": { "crons": ["* * * * *"] },
   "r2_buckets": [
     {
       "binding": "FILES",

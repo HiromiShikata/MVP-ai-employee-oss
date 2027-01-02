@@ -5,6 +5,12 @@ export function actorCanManageSettings(actor: Actor): boolean {
 export function actorCanManageUsers(actor: Actor): boolean {
   return actor.isOwner || actor.permissions.includes("user_role_management");
 }
+export function actorCanViewTasks(actor: Actor): boolean {
+  return actor.isOwner || actor.permissions.includes("task_view");
+}
+export function actorCanManageEmployeeAccounts(actor: Actor): boolean {
+  return actor.isOwner || actor.permissions.includes("employee_management");
+}
 export function actorHomePath(actor: Actor): string {
   return actor.isSuperAdmin ? "/operator/tenants" : "/employees";
 }

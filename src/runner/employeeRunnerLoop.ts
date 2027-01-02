@@ -299,10 +299,10 @@ async function workOnTask(
       if (workspace === null) {
         workspace = await deps.workspaces.create(claimedTask.id);
         baselineSnapshot = await snapshotOf(workspace);
-        const persistedSteps = await deps.gateway.listSteps(
-          tenantId,
-          claimedTask.id,
-        );
+        const persistedSteps =
+          deps.archiveWorkspaces === true
+            ? await deps.gateway.listSteps(tenantId, claimedTask.id)
+            : [];
         const previousSnapshot = await previousWorkspaceSnapshot(
           deps,
           tenantId,
@@ -1066,7 +1066,9 @@ async function executeStep(input: {
     const output: CheckOutput = {
       passed: reviews.every((review) => review.passed),
       reviews,
-      ...(workspace ? { workspaceSnapshot: await snapshotOf(workspace) } : {}),
+      ...(workspace && deps.archiveWorkspaces === true
+        ? { workspaceSnapshot: await snapshotOf(workspace) }
+        : {}),
       ...(workspaceArchive !== undefined &&
       workspaceArchive.length <= WORKSPACE_ARCHIVE_MAX_CHARACTERS
         ? { workspaceArchive }

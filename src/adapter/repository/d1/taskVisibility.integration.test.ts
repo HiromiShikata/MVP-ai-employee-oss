@@ -44,6 +44,16 @@ describe("task search, context and consultation inbox D1 visibility", {
         ),
       );
     }
+    statements.push(
+      run(
+        "INSERT INTO users (id, tenant_id, email, name, status, created_at) VALUES ('user-a', 'tenant-a', 'user-a@example.test', 'User A', 'active', ?)",
+        at(0),
+      ),
+      run(
+        "INSERT INTO users (id, tenant_id, email, name, status, created_at) VALUES ('user-b', 'tenant-a', 'user-b@example.test', 'User B', 'active', ?)",
+        at(0),
+      ),
+    );
     for (const [id, tenant] of [
       ["org-a", "tenant-a"],
       ["org-b", "tenant-a"],
@@ -105,6 +115,12 @@ describe("task search, context and consultation inbox D1 visibility", {
         ),
       );
     }
+    statements.push(
+      run(
+        "INSERT INTO employee_chats (id, tenant_id, employee_id, organization_id, title, created_at, direct_user_id) VALUES ('chat-direct-b', 'tenant-a', 'employee-tenant-a', 'org-a', 'direct', ?, 'user-b')",
+        at(0),
+      ),
+    );
     const messages: [string, string, string, string | null, number][] = [
       ["message-origin", "chat-origin", "依頼の発言", "task-a1", 10],
       ["message-other", "chat-other", "別の会話の秘密", null, 11],
@@ -117,6 +133,15 @@ describe("task search, context and consultation inbox D1 visibility", {
         ).bind(id, chat, body, task, at(minute)),
       );
     }
+    statements.push(
+      run(
+        "INSERT INTO employee_chat_messages (id, tenant_id, employee_chat_id, body, task_id, created_at) VALUES ('message-direct-b', 'tenant-a', 'chat-direct-b', 'another persons private request', NULL, ?)",
+        at(13),
+      ),
+      run(
+        "UPDATE tasks SET source_chat_message_id = 'message-direct-b' WHERE id = 'task-a1'",
+      ),
+    );
     await harness.env.DB.batch(statements);
   }, 60000);
 
@@ -126,6 +151,7 @@ describe("task search, context and consultation inbox D1 visibility", {
       tenantId?: string;
       organizationIds?: string[] | null;
       includeMessages?: boolean;
+      viewerUserId?: string;
     } = {},
   ) => {
     const result = await new D1TaskSearchRepository(harness.env.DB).search({
@@ -135,6 +161,7 @@ describe("task search, context and consultation inbox D1 visibility", {
       query,
       limit: 20,
       offset: 0,
+      viewerUserId: "user-a",
       ...criteria,
     });
     expect(result.total).toBe(result.items.length);
@@ -176,13 +203,18 @@ describe("task search, context and consultation inbox D1 visibility", {
 
   const context = (
     taskId: string,
-    criteria: { tenantId?: string; includeMessages?: boolean } = {},
+    criteria: {
+      tenantId?: string;
+      includeMessages?: boolean;
+      viewerUserId?: string;
+    } = {},
   ) =>
     new D1TaskContextRepository(harness.env.DB).find({
       tenantId: "tenant-a",
       taskId,
       organizationIds: ["org-a"],
       includeMessages: true,
+      viewerUserId: "user-a",
       ...criteria,
     });
 
@@ -207,6 +239,25 @@ describe("task search, context and consultation inbox D1 visibility", {
     await expect(
       context("task-a1", { includeMessages: false }),
     ).resolves.toMatchObject({ messages: [] });
+  });
+
+  it("does not expose another person's direct-chat message in task search or context", async () => {
+    await expect(
+      search("another persons private request", { viewerUserId: "user-a" }),
+    ).resolves.toEqual([]);
+    await expect(
+      search("another persons private request", { viewerUserId: "user-b" }),
+    ).resolves.toEqual(["task-a1"]);
+    const viewerContext = await context("task-a1", {
+      viewerUserId: "user-a",
+    });
+    expect(viewerContext).not.toBeNull();
+    expect(viewerContext?.messages.map((message) => message.id)).not.toContain(
+      "message-direct-b",
+    );
+    expect(
+      viewerContext?.messages.map((message) => message.body),
+    ).not.toContain("another persons private request");
   });
 
   it.each([
