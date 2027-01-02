@@ -30,7 +30,7 @@ describe("GET /api/audit-logs filters", { timeout: 60000 }, () => {
 
   beforeAll(async () => {
     harness = await createTestHarness();
-  }, 180000);
+  }, 60000);
 
   beforeEach(async () => {
     await harness.reset();
@@ -112,7 +112,7 @@ describe("GET /api/audit-logs filters", { timeout: 60000 }, () => {
       { query: "userId=actor-b", ids: ["log-user"] },
       {
         query: "from=2027-01-10T00:00:00.000Z&to=2027-01-12T00:00:00.000Z",
-        ids: ["log-operation", "log-user", "log-boundary"],
+        ids: ["log-boundary", "log-user", "log-operation"],
       },
     ];
     for (const testCase of cases) {
