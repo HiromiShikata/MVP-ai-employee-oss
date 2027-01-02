@@ -10,6 +10,7 @@ type Notice = { id: string; kind: string; body: string; createdAt: string };
 function setup(recordedCostYen: number) {
   const notices: Notice[] = [];
   const sent: string[] = [];
+  const claimedNoticeMailKinds = new Set<string>();
   let mailAttempts = 0;
   const repository = {
     sumRecordedAiCostYen: async () => recordedCostYen,
@@ -18,11 +19,15 @@ function setup(recordedCostYen: number) {
     insertOperatorNotice: async (notice: Notice) => {
       notices.push(notice);
     },
-    claimOperatorNoticeMail: async () => {
+    claimOperatorNoticeMail: async (kind: string) => {
+      if (claimedNoticeMailKinds.has(kind)) return false;
+      claimedNoticeMailKinds.add(kind);
       mailAttempts += 1;
       return true;
     },
-    releaseOperatorNoticeMail: async () => undefined,
+    releaseOperatorNoticeMail: async (kind: string) => {
+      claimedNoticeMailKinds.delete(kind);
+    },
   };
   const deps = {
     repository,
