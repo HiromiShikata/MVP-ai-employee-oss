@@ -12,6 +12,7 @@ import type { TwoFactorLoginChallenge } from "@/domain/entity/twoFactorLoginChal
 import type { User } from "@/domain/entity/user";
 import { hashPassword } from "@/domain/password";
 import type { AuditLogRepository } from "@/domain/usecase/adapter-interface/repository/auditLogRepository";
+import type { LoginFailureRepository } from "@/domain/usecase/adapter-interface/repository/loginFailureRepository";
 import type { TwoFactorCredentialRepository } from "@/domain/usecase/adapter-interface/repository/twoFactorCredentialRepository";
 import type { TwoFactorLoginChallengeRepository } from "@/domain/usecase/adapter-interface/repository/twoFactorLoginChallengeRepository";
 import type { TwoFactorRecoveryCodeRepository } from "@/domain/usecase/adapter-interface/repository/twoFactorRecoveryCodeRepository";
@@ -151,6 +152,35 @@ export class InMemoryTwoFactorLoginChallenges
   }
 }
 
+export class InMemoryLoginFailures implements LoginFailureRepository {
+  readonly rows: { scopeKey: string; failedAt: string }[] = [];
+
+  async countSince(scopeKey: string, sinceIso: string): Promise<number> {
+    return this.rows.filter(
+      (row) => row.scopeKey === scopeKey && row.failedAt >= sinceIso,
+    ).length;
+  }
+
+  async record(scopeKey: string, failedAtIso: string): Promise<void> {
+    this.rows.push({ scopeKey, failedAt: failedAtIso });
+  }
+
+  async deleteScope(scopeKey: string): Promise<void> {
+    for (let index = this.rows.length - 1; index >= 0; index -= 1) {
+      if (this.rows[index]?.scopeKey === scopeKey) this.rows.splice(index, 1);
+    }
+  }
+
+  async pruneBefore(scopeKey: string, beforeIso: string): Promise<void> {
+    for (let index = this.rows.length - 1; index >= 0; index -= 1) {
+      const row = this.rows[index];
+      if (row?.scopeKey === scopeKey && (row?.failedAt ?? "") < beforeIso) {
+        this.rows.splice(index, 1);
+      }
+    }
+  }
+}
+
 export class InMemoryAuditLogs implements AuditLogRepository {
   public readonly rows: AuditLog[] = [];
   public lastQuery: AuditLogQuery | null = null;
@@ -187,6 +217,7 @@ export class FakeTwoFactorSecretSealer implements TwoFactorSecretSealer {
 
 export type TwoFactorTestHarness = {
   dependencies: TwoFactorDependencies;
+  loginFailures: InMemoryLoginFailures;
   clock: TestClock;
   credentials: InMemoryTwoFactorCredentials;
   recoveryCodes: InMemoryTwoFactorRecoveryCodes;
@@ -229,6 +260,7 @@ export async function createTwoFactorTestHarness(
   const recoveryCodes = new InMemoryTwoFactorRecoveryCodes();
   const challenges = new InMemoryTwoFactorLoginChallenges();
   const auditLogs = new InMemoryAuditLogs();
+  const loginFailures = new InMemoryLoginFailures();
   const dependencies: TwoFactorDependencies = {
     users: {
       findById: async (id) => hashed.find((user) => user.id === id) ?? null,
@@ -250,10 +282,12 @@ export async function createTwoFactorTestHarness(
     twoFactorSecretSealer: new FakeTwoFactorSecretSealer(),
     auditLogs,
     twoFactorIssuer: TEST_ISSUER,
+    loginFailures,
     now: clock.now,
   };
   return {
     dependencies,
+    loginFailures,
     clock,
     credentials,
     recoveryCodes,

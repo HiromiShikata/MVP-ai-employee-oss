@@ -1,6 +1,11 @@
 import type { Actor } from "../entity/actor";
 import type { AuditObjectType, AuditOperation } from "../entity/auditLog";
 import { DomainError } from "../entity/domainError";
+import {
+  LOGIN_FAILURE_WINDOW_MILLISECONDS,
+  loginFailureAccountKey,
+  loginFailureLimits,
+} from "../entity/loginFailure";
 import { sha256Hex, timeAfter, tokenGenerate } from "../entity/token";
 import {
   totpMatchStep,
@@ -34,6 +39,8 @@ import type { TwoFactorDependencies } from "./twoFactorDependencies";
 const CODE_MISMATCH = "確認コードが違います";
 const SECOND_STEP_MISMATCH = "確認コードかリカバリーコードが違います";
 const LOGIN_FAILED = "メールアドレスかパスワードが違います";
+const LOGIN_TEMPORARILY_BLOCKED =
+  "ログインの失敗が続いたため、しばらく待ってから再度お試しください";
 const CHALLENGE_EXPIRED =
   "二要素認証の確認の期限が切れています。最初からやり直してください";
 
@@ -279,19 +286,48 @@ async function issueSession(
   return { actor, token };
 }
 
+async function loginFailureRecord(
+  dependencies: TwoFactorDependencies,
+  scopeKeys: string[],
+  now: Date,
+): Promise<void> {
+  const since = new Date(now.getTime() - LOGIN_FAILURE_WINDOW_MILLISECONDS);
+  for (const scopeKey of scopeKeys) {
+    await dependencies.loginFailures.record(scopeKey, now.toISOString());
+    await dependencies.loginFailures.pruneBefore(scopeKey, since.toISOString());
+  }
+}
+
 export async function sessionCreateWithTwoFactor(
   dependencies: TwoFactorDependencies,
   email: string,
   password: string,
+  clientAddress: string | null = null,
 ): Promise<SessionCreateStep> {
   const now = dependencies.now();
-  const user = await dependencies.users.findByEmail(userEmailNormalize(email));
+  const normalizedEmail = userEmailNormalize(email);
+  const limits = loginFailureLimits(normalizedEmail, clientAddress);
+  const since = new Date(now.getTime() - LOGIN_FAILURE_WINDOW_MILLISECONDS);
+  const counts = await Promise.all(
+    limits.map(({ scopeKey }) =>
+      dependencies.loginFailures.countSince(scopeKey, since.toISOString()),
+    ),
+  );
+  if (limits.some(({ limit }, index) => (counts[index] ?? 0) >= limit)) {
+    throw new DomainError("unauthenticated", LOGIN_TEMPORARILY_BLOCKED);
+  }
+  const user = await dependencies.users.findByEmail(normalizedEmail);
   absentUserPasswordHash ??= hashPassword(tokenGenerate());
   const matched = await verifyPassword(
     password,
     user?.passwordHash ?? (await absentUserPasswordHash),
   );
   if (!user || !matched || user.status !== "active") {
+    await loginFailureRecord(
+      dependencies,
+      limits.map(({ scopeKey }) => scopeKey),
+      now,
+    );
     await auditTwoFactor(dependencies, {
       tenantId: user?.tenantId ?? null,
       actorUserId: user?.id ?? null,
@@ -302,6 +338,9 @@ export async function sessionCreateWithTwoFactor(
     });
     throw new DomainError("unauthenticated", LOGIN_FAILED);
   }
+  await dependencies.loginFailures.deleteScope(
+    loginFailureAccountKey(normalizedEmail),
+  );
   const credential = await dependencies.twoFactorCredentials.findByUserId(
     user.id,
   );

@@ -161,6 +161,7 @@ export const PUBLIC_ROUTES: PublicRoute[] = [
         dependencies,
         requestBodyString(body, "email"),
         requestBodyString(body, "password"),
+        request.headers.get("cf-connecting-ip"),
       );
       if (issued.kind === "second_step_required") {
         return responseJson({
