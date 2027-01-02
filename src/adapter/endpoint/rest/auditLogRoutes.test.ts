@@ -129,8 +129,7 @@ describe("GET /api/audit-logs filters", { timeout: 60000 }, () => {
   it("lists audit logs newest first", async () => {
     const cases = [
       {
-        query:
-          "from=2027-01-10T00:00:00.000Z&to=2027-01-12T00:00:00.000Z",
+        query: "from=2027-01-10T00:00:00.000Z&to=2027-01-12T00:00:00.000Z",
         ids: ["log-boundary", "log-user", "log-operation"],
       },
     ];
