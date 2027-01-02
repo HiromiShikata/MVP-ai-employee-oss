@@ -33,6 +33,8 @@ describe("ChatThread", () => {
       <ChatThread
         title="営業の相談"
         messages={[]}
+        employeeName="AI社員"
+        employeeOccupationName=""
         channelLabel="Slack"
         pending={false}
         failure={null}
@@ -46,6 +48,35 @@ describe("ChatThread", () => {
     fireEvent.click(send);
     expect(onSend).toHaveBeenCalledTimes(1);
     expect(onSend).toHaveBeenCalledWith("見積もりを作ってください");
+  });
+
+  it("shows the employee photo and name on each AI employee message", () => {
+    render(
+      <ChatThread
+        title="営業の相談"
+        messages={[
+          {
+            id: "m1",
+            speaker: "employee",
+            speakerName: "AI社員A",
+            speakerPhotoUrl: "/api/employees/employee-1/photo",
+            body: "受けました",
+            sourceLabel: "画面",
+            taskHref: null,
+            createdAt: "2027-01-01 10:00",
+          },
+        ]}
+        employeeName="AI社員A"
+        employeeOccupationName="営業"
+        channelLabel={null}
+        pending={false}
+        failure={null}
+        onSend={() => {}}
+      />,
+    );
+    const photo = screen.getByRole("img", { name: "AI社員A" });
+    expect(photo.getAttribute("src")).toBe("/api/employees/employee-1/photo");
+    expect(screen.getByText("AI社員A")).toBeTruthy();
   });
 });
 

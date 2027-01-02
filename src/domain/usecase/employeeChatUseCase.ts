@@ -41,6 +41,7 @@ export type EmployeeChatSummary = {
     body: string;
     createdAt: string;
     senderKind: "user" | "employee";
+    senderUserId: string | null;
   } | null;
 };
 
@@ -166,6 +167,7 @@ export async function employeeChatSummaryList(
               body: messages.at(-1)?.body ?? "",
               createdAt: messages.at(-1)?.createdAt ?? "",
               senderKind: messages.at(-1)?.senderKind ?? "employee",
+              senderUserId: messages.at(-1)?.senderUserId ?? null,
             }
           : null,
       } satisfies EmployeeChatSummary;

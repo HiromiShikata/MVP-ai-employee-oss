@@ -12,6 +12,8 @@ const meta = {
       <ChatThread
         title="資料作成の相談"
         channelLabel="#general"
+        employeeName="AI社員A"
+        employeeOccupationName="営業"
         pending={false}
         failure={null}
         onSend={() => {}}
@@ -21,6 +23,7 @@ const meta = {
           speakerName: index % 3 === 0 ? "中村" : "AI社員A",
           body: `会話メッセージ ${index + 1}。提案資料の内容を確認しました。`,
           sourceLabel: "画面",
+          speakerPhotoUrl: null,
           taskHref: null,
           createdAt: `2026-12-30 10:${String(index).padStart(2, "0")}`,
         }))}
