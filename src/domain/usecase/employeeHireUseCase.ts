@@ -63,22 +63,26 @@ export async function employeeHire(
   if (!organization) {
     throw new DomainError("not_found", "部署が見つかりません");
   }
-  const existing = (
-    await dependencies.employeeRoster.listEntries(tenantId)
-  ).filter((entry) => entry.employee.occupationId === occupationId).length;
+  const takenNames = new Set(
+    (await dependencies.employeeRoster.listEntries(tenantId)).map(
+      (entry) => entry.employee.name,
+    ),
+  );
   const now = dependencies.now();
   const createdAt = now.toISOString();
   const baseName = employeeNameOfOccupation(occupation.id, occupation.name);
+  const names = Array.from({ length: count }, () => {
+    const name = freeEmployeeNameOf(baseName, takenNames);
+    takenNames.add(name);
+    return name;
+  });
   const records: EmployeeHireRecord[] = Array.from(
     { length: count },
     (_, index) => {
       const employee: Employee = {
         id: crypto.randomUUID(),
         tenantId,
-        name:
-          existing + index === 0
-            ? baseName
-            : `${baseName} ${existing + index + 1}`,
+        name: names[index] ?? baseName,
         occupationId,
         photoKey: null,
         createdAt,
@@ -109,4 +113,16 @@ export async function employeeHire(
   );
   await dependencies.employeeRoster.hire(records);
   return records.map((record) => record.employee);
+}
+
+export function freeEmployeeNameOf(
+  baseName: string,
+  takenNames: ReadonlySet<string>,
+): string {
+  if (!takenNames.has(baseName)) return baseName;
+  let suffix = 2;
+  while (takenNames.has(`${baseName} ${suffix}`)) {
+    suffix++;
+  }
+  return `${baseName} ${suffix}`;
 }

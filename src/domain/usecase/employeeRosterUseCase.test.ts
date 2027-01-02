@@ -19,7 +19,11 @@ import {
   employeeContractList,
   employeeWorkExpiredDelete,
 } from "./employeeContractUseCase";
-import { employeeHire, occupationOfferList } from "./employeeHireUseCase";
+import {
+  employeeHire,
+  freeEmployeeNameOf,
+  occupationOfferList,
+} from "./employeeHireUseCase";
 import {
   employeeInstructionGet,
   employeeInstructionUpdate,
@@ -426,7 +430,7 @@ describe("employee roster use cases", () => {
       { occupationId: "occupation-a", count: 2, organizationId: "own" },
     );
     expect(result).toHaveLength(2);
-    expect(result.map((e) => e.name)).toEqual(["Analyst 5", "Analyst 6"]);
+    expect(result.map((e) => e.name)).toEqual(["Analyst", "Analyst 2"]);
     expect(roster.hired).toHaveLength(2);
     expect(
       roster.hired.every(
@@ -638,5 +642,16 @@ describe("employee roster use cases", () => {
     await expect(
       employeeCardList(deps(new FakeRoster()), superAdmin),
     ).rejects.toMatchObject({ kind: "forbidden" });
+  });
+});
+
+describe("freeEmployeeNameOf", () => {
+  it.each([
+    { taken: [], expected: "Analyst" },
+    { taken: ["Analyst", "Employee e-own"], expected: "Analyst 2" },
+    { taken: ["Analyst", "Analyst 2"], expected: "Analyst 3" },
+    { taken: ["Analyst 3"], expected: "Analyst" },
+  ])("names a hire given taken names $taken", ({ taken, expected }) => {
+    expect(freeEmployeeNameOf("Analyst", new Set(taken))).toBe(expected);
   });
 });
