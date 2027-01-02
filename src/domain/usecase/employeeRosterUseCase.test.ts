@@ -178,6 +178,18 @@ class FakeRoster implements EmployeeRosterRepository {
         monthlySalaryYen: 140000,
         employeeCost: null,
       },
+      {
+        id: "accounting",
+        name: "経理",
+        monthlySalaryYen: 150000,
+        employeeCost: null,
+      },
+      {
+        id: "seed-engineer",
+        name: "Engineer",
+        monthlySalaryYen: 160000,
+        employeeCost: null,
+      },
     ];
   }
   async listTasks(_tenantId: string, employeeIds: string[]) {
@@ -274,6 +286,17 @@ for (const [label, permission] of [
 }
 
 describe("employee roster use cases", () => {
+  it("offers catalog occupations only", async () => {
+    const result = await occupationOfferList(
+      deps(new FakeRoster()),
+      actor("employment_contract_management"),
+    );
+
+    expect(result.occupations.map((occupation) => occupation.id)).toEqual([
+      "accounting",
+    ]);
+  });
+
   it("exports visible passed and delivered work while active, ending, or retrievable", async () => {
     const roster = new FakeRoster();
     roster.entries[1].contract.endedAt = "2026-12-31T15:00:00.000Z";

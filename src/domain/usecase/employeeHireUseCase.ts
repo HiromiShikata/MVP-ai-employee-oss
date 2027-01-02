@@ -1,4 +1,5 @@
 import { employeeNameOfOccupation } from "../../occupationCatalog/catalogLookup";
+import { OCCUPATION_CATALOG } from "../../occupationCatalog/roles/index";
 import { type Actor, actorRequirePermission } from "../entity/actor";
 import { DomainError } from "../entity/domainError";
 import type { Employee } from "../entity/employee";
@@ -24,8 +25,13 @@ export async function occupationOfferList(
     dependencies.employeeRoster.listOccupations(),
     dependencies.organizations.list(tenantId),
   ]);
+  const catalogOccupationIds = new Set(
+    OCCUPATION_CATALOG.map((occupation) => occupation.id),
+  );
   return {
-    occupations,
+    occupations: occupations.filter((occupation) =>
+      catalogOccupationIds.has(occupation.id),
+    ),
     organizations: organizations.map(({ id, name }) => ({ id, name })),
   };
 }
