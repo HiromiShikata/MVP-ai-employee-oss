@@ -276,9 +276,9 @@ export const PROTECTED_ROUTES: ProtectedRoute[] = [
   {
     method: "PUT",
     pattern: /^\/api\/profile\/password$/,
-    handle: async ({ request, dependencies }, actor) => {
+    handle: async ({ request, dependencies, secureCookie }, actor) => {
       const body = await requestBodyRead(request);
-      await userPasswordChange(
+      const token = await userPasswordChange(
         dependencies,
         actor,
         requestBodyString(body, "currentPassword"),
@@ -291,7 +291,9 @@ export const PROTECTED_ROUTES: ProtectedRoute[] = [
         "User",
         actor.id,
       );
-      return responseEmpty();
+      return responseEmpty(204, {
+        "set-cookie": sessionCookieWrite(token, secureCookie),
+      });
     },
   },
   {

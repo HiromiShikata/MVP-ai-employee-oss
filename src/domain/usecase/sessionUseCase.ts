@@ -8,6 +8,7 @@ import {
 } from "../entity/token";
 import { userEmailNormalize } from "../entity/user";
 import { hashPassword, verifyPassword } from "../password";
+import type { SessionRepository } from "./adapter-interface/repository/sessionRepository";
 import type { Dependencies } from "./dependencies";
 
 export const SESSION_LIFETIME_MILLISECONDS = 7 * DAY_MILLISECONDS;
@@ -19,7 +20,10 @@ let absentUserPasswordHash: Promise<string> | null = null;
 export type SessionIssued = { actor: Actor; token: string };
 
 export async function sessionIssue(
-  dependencies: Dependencies,
+  dependencies: {
+    sessions: Pick<SessionRepository, "create" | "findActorByUserId">;
+    now: Dependencies["now"];
+  },
   userId: string,
 ): Promise<SessionIssued> {
   const actor = await dependencies.sessions.findActorByUserId(userId);
