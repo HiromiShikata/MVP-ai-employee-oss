@@ -93,3 +93,40 @@ export function parseOfficeReviewReply(text: string): OfficeReviewReply {
   }
   return { passed: value.passed, problems: value.problems as string[] };
 }
+
+export const OFFICE_FINDINGS_HEADING = "## 人が確かめること";
+
+function singleLineOf(text: string): string {
+  return text.replace(/\s*\n\s*/g, " ").trim();
+}
+
+export function officeResultDocumentOf(reply: OfficeDeliverableReply): string {
+  const findings =
+    reply.findings.length === 0
+      ? ["- なし"]
+      : reply.findings.map(
+          (finding) =>
+            `- ${singleLineOf(finding.subject)}: ${singleLineOf(finding.reason)}`,
+        );
+  return [
+    reply.deliverable.trim(),
+    "",
+    OFFICE_FINDINGS_HEADING,
+    ...findings,
+  ].join("\n");
+}
+
+export function parseOfficeResultDocument(body: string): {
+  deliverable: string;
+  findings: string;
+} {
+  const marker = `\n${OFFICE_FINDINGS_HEADING}\n`;
+  const index = body.lastIndexOf(marker);
+  if (index < 0) {
+    throw new Error("成果の文に「人が確かめること」の一覧がありません");
+  }
+  return {
+    deliverable: body.slice(0, index).trimEnd(),
+    findings: body.slice(index + marker.length),
+  };
+}

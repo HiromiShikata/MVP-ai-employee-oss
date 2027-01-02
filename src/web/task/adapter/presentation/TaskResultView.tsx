@@ -13,6 +13,7 @@ import {
   type TaskProgressResult,
   taskResultLines,
 } from "../../../shared/domain/types";
+import { ResultLineText } from "./ResultLineText";
 
 type LineRange = { startLine: number; endLine: number };
 
@@ -123,9 +124,7 @@ export function TaskResultView({
                       {line.number}
                     </span>
                   )}
-                  <span className="whitespace-pre-wrap py-1 pr-2 wrap-anywhere">
-                    {line.text || " "}
-                  </span>
+                  <ResultLineText text={line.text} />
                 </li>
               );
             })}

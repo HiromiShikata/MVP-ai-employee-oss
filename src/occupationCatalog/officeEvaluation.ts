@@ -1,4 +1,4 @@
-import { parseOfficeDeliverableReply } from "../runner/officeReplies.ts";
+import { parseOfficeResultDocument } from "../runner/officeReplies.ts";
 import type {
   OccupationEvaluationCase,
   OccupationTaskTypeDefinition,
@@ -40,19 +40,17 @@ export function officeCaseVerdictOf(
   evaluationCase: OccupationEvaluationCase,
   resultBody: string,
 ): OfficeCaseVerdict {
-  let reply: ReturnType<typeof parseOfficeDeliverableReply>;
+  let document: ReturnType<typeof parseOfficeResultDocument>;
   try {
-    reply = parseOfficeDeliverableReply(resultBody);
+    document = parseOfficeResultDocument(resultBody);
   } catch (error) {
     return {
       passed: false,
       problems: [error instanceof Error ? error.message : String(error)],
     };
   }
-  const findingsText = reply.findings
-    .map((finding) => `${finding.subject}\n${finding.reason}`)
-    .join("\n");
-  const everyText = `${reply.deliverable}\n${findingsText}`;
+  const findingsText = document.findings;
+  const everyText = `${document.deliverable}\n${findingsText}`;
   const problems: string[] = [];
   for (const item of evaluationCase.requiredInDeliverable) {
     if (!everyText.includes(item)) {
@@ -60,7 +58,7 @@ export function officeCaseVerdictOf(
     }
   }
   for (const item of evaluationCase.forbiddenInDeliverable) {
-    if (reply.deliverable.includes(item)) {
+    if (document.deliverable.includes(item)) {
       problems.push(`成果に禁止された「${item}」があります`);
     }
   }

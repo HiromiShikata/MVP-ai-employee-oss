@@ -14,6 +14,7 @@ import {
   OFFICE_DELIVERABLE_REPLY_SCHEMA,
   OFFICE_REVIEW_REPLY_SCHEMA,
   type OfficeDeliverableReply,
+  officeResultDocumentOf,
   parseOfficeDeliverableReply,
   parseOfficeReviewReply,
 } from "./officeReplies";
@@ -250,10 +251,7 @@ async function runStep(
   const result = await gateway.recordTaskResult({
     tenantId,
     taskId: task.id,
-    body: JSON.stringify({
-      deliverable: deliverable.deliverable,
-      findings: deliverable.findings,
-    }),
+    body: officeResultDocumentOf(deliverable),
     sources: [],
   });
   await gateway.recordTaskResultReview({

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { officeResultDocumentOf } from "../runner/officeReplies.ts";
 import {
   officeCaseVerdictOf,
   officeEvaluationTaskTypeIds,
@@ -14,7 +15,7 @@ describe("office evaluation cases", () => {
   it("passes a reply that carries every requirement of its own case", () => {
     for (const taskTypeId of officeEvaluationTaskTypeIds()) {
       const evaluationCase = officeTaskTypeOf(taskTypeId).case;
-      const reply = JSON.stringify({
+      const reply = officeResultDocumentOf({
         deliverable: evaluationCase.requiredInDeliverable.join("\n"),
         findings: evaluationCase.requiredFindingKeywords.map((group) => ({
           subject: group.join(" "),
@@ -33,7 +34,7 @@ describe("office evaluation cases", () => {
       officeEvaluationTaskTypeIds()[0] ?? "",
     ).case;
     const forbidden = evaluationCase.forbiddenInDeliverable[0] ?? "";
-    const reply = JSON.stringify({
+    const reply = officeResultDocumentOf({
       deliverable: `${evaluationCase.requiredInDeliverable.join("\n")}\n${forbidden}`,
       findings: [],
     });

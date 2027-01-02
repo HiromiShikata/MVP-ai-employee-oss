@@ -456,6 +456,12 @@ async function runOne(
     task.taskType !== "engineer" ||
     task.expect.outcome !== "delivered" ||
     (evidence.afterCheck !== null && evidence.afterCheck.exitCode === 0);
+  const deliveredBody = [...repository.results.values()].find(
+    (result) => result.taskId === task.id,
+  )?.body;
+  if (task.taskType === "office" && deliveredBody !== undefined) {
+    writeFileSync(join(taskDirectory, "deliverable.md"), `${deliveredBody}\n`);
+  }
   const officeVerdict =
     task.taskType === "office"
       ? officeEvaluationVerdictOf(
