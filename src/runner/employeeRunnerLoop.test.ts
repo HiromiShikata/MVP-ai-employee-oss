@@ -895,6 +895,43 @@ async function deliveredRevisionWorld(): Promise<RevisionWorld> {
   });
 }
 
+async function revisionWorldWithInitialCheckOutput(
+  checkOutput: object,
+): Promise<RevisionWorld> {
+  const world = await deliveredRevisionWorld();
+  const initialCheckStep = [...world.repository.steps.values()].find(
+    (step) => step.kind === "check",
+  );
+  const initialCheckRun = initialCheckStep
+    ? [...world.repository.stepRuns.values()].find(
+        (run) => run.taskStepId === initialCheckStep.id,
+      )
+    : undefined;
+  if (!initialCheckRun) throw new Error("initial check run was not seeded");
+  world.repository.stepRuns.set(initialCheckRun.id, {
+    ...initialCheckRun,
+    output: JSON.stringify(checkOutput),
+  });
+  const task = world.repository.tasks.get("task-1");
+  if (!task) throw new Error("task-1 was not seeded");
+  world.repository.tasks.set("task-1", {
+    ...task,
+    status: "working",
+    startedAt: "2027-01-04T00:00:00.000Z",
+  });
+  await world.dependencies.gateway.planTaskRevisionSteps({
+    tenantId,
+    taskId: "task-1",
+    estimatedMinutes: 30,
+    steps: [
+      { kind: "work", instruction: "continue the revision" },
+      { kind: "check", instruction: "check the revision" },
+      { kind: "deliver", instruction: "deliver the revision" },
+    ],
+  });
+  return world;
+}
+
 async function runBoundedRevisionLoop(world: RevisionWorld) {
   const gateway = world.dependencies.gateway;
   let claims = 0;
@@ -1244,7 +1281,7 @@ describe("runEmployeeLoop engineer workspace", () => {
     }
   });
 
-  it("finishes only the delivered revision round's deliver step atomically", async () => {
+  it("marks only the delivered revision round's deliver step done, leaving its run for the runner to finish", async () => {
     const world = await deliveredRevisionWorld();
     const task = world.repository.tasks.get("task-1");
     if (!task) throw new Error("task was not seeded");
@@ -1291,9 +1328,45 @@ describe("runEmployeeLoop engineer workspace", () => {
 
     expect(world.repository.steps.get(deliverStep.id)?.status).toBe("done");
     expect(world.repository.stepRuns.get(deliverRun.id)).toMatchObject({
-      endedAt: expect.any(String),
-      result: "passed",
+      endedAt: null,
+      result: null,
     });
+  });
+
+  it("holds a revision when the previous check saved no workspace archive", async () => {
+    const world = await revisionWorldWithInitialCheckOutput({
+      passed: true,
+      reviews: [],
+    });
+
+    await expect(
+      runEmployeeLoop(
+        {
+          ...world.dependencies,
+          workspaces: new RecordingWorkspaceFactory({ openReturnsNull: true }),
+        },
+        { tenantId, employeeId },
+      ),
+    ).resolves.toEqual({ delivered: [], held: ["task-1"] });
+    expect(world.repository.consultations[0]?.reason).toBe("sourceMissing");
+  });
+
+  it("fails the revision when the saved archive is larger than the restore limit", async () => {
+    const world = await revisionWorldWithInitialCheckOutput({
+      passed: true,
+      reviews: [],
+      workspaceArchive: "x".repeat(2_000_001),
+    });
+
+    await expect(
+      runEmployeeLoop(
+        {
+          ...world.dependencies,
+          workspaces: new RecordingWorkspaceFactory({ openReturnsNull: true }),
+        },
+        { tenantId, employeeId },
+      ),
+    ).rejects.toThrow("作業の場所の保存データが上限を超えています");
   });
 
   it("keeps a request made before a stopped revision round for the resumed round", async () => {
@@ -2011,6 +2084,23 @@ describe("runEmployeeLoop engineer workspace", () => {
       runEmployeeLoop(world.dependencies, { tenantId, employeeId }),
     ).resolves.toEqual({ delivered: ["task-1"], held: [] });
     expect(commands.some((command) => command.includes("tar"))).toBe(false);
+  });
+
+  it("stores the check output with only its verdict and reviews while workspace archiving is off", async () => {
+    const world = buildWorld(["task-1"], {});
+    world.dependencies.archiveWorkspaces = false;
+
+    await expect(
+      runEmployeeLoop(world.dependencies, { tenantId, employeeId }),
+    ).resolves.toEqual({ delivered: ["task-1"], held: [] });
+
+    const checkRuns = [...world.repository.stepRuns.values()].filter(
+      (run) => world.repository.steps.get(run.taskStepId)?.kind === "check",
+    );
+    expect(checkRuns).toHaveLength(1);
+    expect(
+      Object.keys(JSON.parse(checkRuns[0]?.output ?? "null") as object),
+    ).toEqual(["passed", "reviews"]);
   });
 
   it("creates the workspace once for a first-time engineer task", async () => {
@@ -2916,6 +3006,31 @@ describe("runEmployeeLoop cancellation", () => {
         WORKSPACE_ARCHIVE_MAX_CHARACTERS: number;
       };
     expect(archiveLimit.WORKSPACE_ARCHIVE_MAX_CHARACTERS).toBe(1_200_000);
+  });
+
+  it("fails the check when the workspace archive command exits non-zero", async () => {
+    const failingWorkspace: TaskWorkspace = {
+      directory: "/work/archive-fails",
+      run: async (argv) =>
+        sameCommand(argv, WORKSPACE_SNAPSHOT_COMMAND)
+          ? { exitCode: 0, output: "snapshot-1" }
+          : argv.join(" ").includes("tar")
+            ? { exitCode: 2, output: "tar: write error" }
+            : { exitCode: 0, output: "check output" },
+      remove: async () => undefined,
+      readBaselineSnapshot: async () => null,
+      saveBaselineSnapshot: async () => undefined,
+    };
+    const world = buildWorld(["task-1"], {}, { workspace: failingWorkspace });
+
+    await expect(
+      runEmployeeLoop(world.dependencies, { tenantId, employeeId }),
+    ).resolves.toEqual({ delivered: [], held: ["task-1"] });
+    expect(
+      [...world.repository.stepRuns.values()].some((run) =>
+        run.error?.includes("作業の場所を保存できません"),
+      ),
+    ).toBe(true);
   });
 
   it("consults instead of working when a lost workspace has no saved oversized archive", async () => {

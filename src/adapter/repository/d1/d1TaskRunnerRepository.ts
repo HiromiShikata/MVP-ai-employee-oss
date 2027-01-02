@@ -576,17 +576,6 @@ export class D1TaskRunnerRepository
         .bind(input.tenantId, input.taskId, input.tenantId, input.taskResultId),
       this.database
         .prepare(
-          "UPDATE task_step_runs SET ended_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), result = 'passed', output = COALESCE(output, ''), error = NULL WHERE tenant_id = ? AND task_step_id IN (SELECT id FROM task_steps WHERE tenant_id = ? AND task_id = ? AND kind = 'deliver' AND round = (SELECT round FROM task_results WHERE tenant_id = ? AND id = ?)) AND ended_at IS NULL",
-        )
-        .bind(
-          input.tenantId,
-          input.tenantId,
-          input.taskId,
-          input.tenantId,
-          input.taskResultId,
-        ),
-      this.database
-        .prepare(
           `UPDATE tasks SET status = CASE WHEN EXISTS (SELECT 1 FROM task_result_revision_requests q JOIN task_results r ON r.id = q.task_result_id WHERE q.tenant_id = tasks.tenant_id AND r.task_id = tasks.id AND q.resolved_task_result_id IS NULL) THEN 'waiting' ELSE 'delivered' END, held_reason = NULL WHERE tenant_id = ? AND id = ? AND status = 'working'`,
         )
         .bind(input.tenantId, input.taskId),

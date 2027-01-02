@@ -328,7 +328,7 @@ describe("task revision progress HTTP contract", { timeout: 60000 }, () => {
     });
   });
 
-  it("atomically finishes the delivered round's deliver step run", async () => {
+  it("atomically delivers the round without changing its deliver step run, which the runner finishes", async () => {
     await harness.env.DB.prepare(
       "UPDATE task_results SET round = 2 WHERE id = ?",
     )
@@ -408,9 +408,6 @@ describe("task revision progress HTTP contract", { timeout: 60000 }, () => {
     )
       .bind("deliver-round-two-run")
       .first<{ endedAt: string | null; result: string | null }>();
-    expect(run).toMatchObject({
-      endedAt: expect.any(String),
-      result: "passed",
-    });
+    expect(run).toEqual({ endedAt: null, result: null });
   });
 });

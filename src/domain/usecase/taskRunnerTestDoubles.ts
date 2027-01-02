@@ -417,21 +417,6 @@ export class InMemoryTaskRunnerRepository implements TaskRunnerRepository {
         step.kind === "deliver"
       ) {
         this.steps.set(step.id, { ...step, status: "done" });
-        for (const run of this.stepRuns.values()) {
-          if (
-            run.tenantId === input.tenantId &&
-            run.taskStepId === step.id &&
-            run.endedAt === null
-          ) {
-            this.stepRuns.set(run.id, {
-              ...run,
-              endedAt: new Date().toISOString(),
-              result: "passed",
-              output: run.output ?? "",
-              error: null,
-            });
-          }
-        }
       }
     }
     const unresolved = this.revisionRequests.some(

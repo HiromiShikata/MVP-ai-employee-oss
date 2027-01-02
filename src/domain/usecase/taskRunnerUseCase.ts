@@ -262,7 +262,7 @@ export async function finishTaskStepRun(
     throw new DomainError("not_found", "工程の実行が見つかりません");
   }
   if (run.endedAt !== null) {
-    return run;
+    throw new DomainError("conflict", "工程の実行は終了済みです");
   }
   const finished: TaskStepRun = {
     ...run,
