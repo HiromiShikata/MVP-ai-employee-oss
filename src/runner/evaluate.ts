@@ -562,6 +562,7 @@ function finishRow(input: {
         })),
         callsByModel: input.callUsages,
         pricesApplied: input.prices !== null,
+        checkRuns: checkRunsOf(input.repository, input.task.id),
       },
       null,
       2,
@@ -583,6 +584,25 @@ function finishRow(input: {
     writeFileSync(join(input.taskDirectory, "diff.patch"), input.evidence.diff);
   }
   return row;
+}
+
+function checkRunsOf(
+  repository: InMemoryTaskRunnerRepository,
+  taskId: string,
+): { startedAt: string; result: string | null; output: string | null }[] {
+  const checkStepIds = new Set(
+    [...repository.steps.values()]
+      .filter((step) => step.taskId === taskId && step.kind === "check")
+      .map((step) => step.id),
+  );
+  return [...repository.stepRuns.values()]
+    .filter((run) => checkStepIds.has(run.taskStepId))
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+    .map((run) => ({
+      startedAt: run.startedAt,
+      result: run.result,
+      output: run.output ?? null,
+    }));
 }
 
 async function main(): Promise<void> {
