@@ -137,6 +137,21 @@ async function expectInvalid(action: () => Promise<unknown>): Promise<void> {
 }
 
 describe("organization parent contract", () => {
+  const managerParentPreservationCases = [
+    {
+      name: "parentOrganizationId is omitted",
+      update: { name: "Renamed child", code: "child" },
+    },
+    {
+      name: "parentOrganizationId is null because the current parent is hidden",
+      update: {
+        name: "Renamed child",
+        code: "child",
+        parentOrganizationId: null,
+      },
+    },
+  ] as const;
+
   it("creates and lists an organization with an existing parent", async () => {
     const state = world([organization("parent", "parent")]);
 
@@ -293,6 +308,30 @@ describe("organization parent contract", () => {
       }),
     ).resolves.toMatchObject({ parentOrganizationId: "parent" });
   });
+
+  it.each(managerParentPreservationCases)(
+    "keeps the current parent when $name",
+    async ({ update }) => {
+      const state = world([
+        organization("parent", "parent"),
+        organization("child", "child", "parent"),
+      ]);
+      state.workingOrganizations.manager = ["child"];
+
+      await organizationUpdate(
+        state.dependencies,
+        manager(),
+        "child",
+        update,
+      );
+
+      expect(state.organizations.find((item) => item.id === "child"))
+        .toMatchObject({
+          name: "Renamed child",
+          parentOrganizationId: "parent",
+        });
+    },
+  );
 
   it("makes a child visible to a manager working in its parent", async () => {
     const state = world([
