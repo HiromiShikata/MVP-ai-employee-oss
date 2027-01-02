@@ -25,6 +25,7 @@ import { D1EmployeeRosterRepository } from "../adapter/repository/d1/d1EmployeeR
 import { D1ExternalServiceOAuthStateRepository } from "../adapter/repository/d1/d1ExternalServiceOAuthStateRepository";
 import { D1ExternalServiceReceivedEventRepository } from "../adapter/repository/d1/d1ExternalServiceReceivedEventRepository";
 import { D1FileImportRepository } from "../adapter/repository/d1/d1FileImportRepository";
+import { D1LoginFailureRepository } from "../adapter/repository/d1/d1LoginFailureRepository";
 import { D1OperatorConsultationRepository } from "../adapter/repository/d1/d1OperatorConsultationRepository";
 import { D1OperatorCostRepository } from "../adapter/repository/d1/d1OperatorCostRepository";
 import { D1OperatorErrorNotificationRepository } from "../adapter/repository/d1/d1OperatorErrorNotificationRepository";
@@ -142,6 +143,7 @@ export function dependenciesOf(env: Env, origin: string): Dependencies {
     operatorEmail: env.OPERATOR_EMAIL ?? null,
     auditLogs: new D1AuditLogRepository(env.DB),
     twoFactorCredentials: new D1TwoFactorCredentialRepository(env.DB),
+    loginFailures: new D1LoginFailureRepository(env.DB),
     twoFactorRecoveryCodes: new D1TwoFactorRecoveryCodeRepository(env.DB),
     twoFactorLoginChallenges: new D1TwoFactorLoginChallengeRepository(env.DB),
     twoFactorSecretSealer: new WebCryptoTwoFactorSecretSealer(

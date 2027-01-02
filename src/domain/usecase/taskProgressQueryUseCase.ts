@@ -1,5 +1,5 @@
 import type { Actor } from "../entity/actor";
-import { actorRequireTenant } from "../entity/actor";
+import { actorRequirePermission, actorRequireTenant } from "../entity/actor";
 import { DomainError } from "../entity/domainError";
 import type { TaskStatus, TaskWithDisplay } from "../entity/task";
 import { TASK_RESULT_ACCEPTED_STATUSES } from "../entity/taskResult";
@@ -199,6 +199,7 @@ export async function taskProgressGet(
   taskId: string,
   { asOf }: { asOf: string | null },
 ): Promise<TaskProgress> {
+  actorRequirePermission(actor, "task_view");
   if (asOf !== null && Number.isNaN(Date.parse(asOf))) {
     throw new DomainError("invalid", "日時が正しくありません");
   }

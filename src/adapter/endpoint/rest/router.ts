@@ -164,6 +164,7 @@ export const PUBLIC_ROUTES: PublicRoute[] = [
         dependencies,
         requestBodyString(body, "email"),
         requestBodyString(body, "password"),
+        request.headers.get("cf-connecting-ip"),
       );
       if (issued.kind === "second_step_required") {
         return responseJson({
@@ -298,9 +299,9 @@ export const PROTECTED_ROUTES: ProtectedRoute[] = [
   {
     method: "PUT",
     pattern: /^\/api\/profile\/password$/,
-    handle: async ({ request, dependencies }, actor) => {
+    handle: async ({ request, dependencies, secureCookie }, actor) => {
       const body = await requestBodyRead(request);
-      await userPasswordChange(
+      const token = await userPasswordChange(
         dependencies,
         actor,
         requestBodyString(body, "currentPassword"),
@@ -313,7 +314,9 @@ export const PROTECTED_ROUTES: ProtectedRoute[] = [
         "User",
         actor.id,
       );
-      return responseEmpty();
+      return responseEmpty(204, {
+        "set-cookie": sessionCookieWrite(token, secureCookie),
+      });
     },
   },
   {

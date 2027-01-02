@@ -6,6 +6,7 @@ import type { CustomerConsultationRepository } from "./adapter-interface/reposit
 import type { EmployeeRepository } from "./adapter-interface/repository/employeeRepository";
 import type { EmployeeRosterRepository } from "./adapter-interface/repository/employeeRosterRepository";
 import type { FileImportRepository } from "./adapter-interface/repository/fileImportRepository";
+import type { LoginFailureRepository } from "./adapter-interface/repository/loginFailureRepository";
 import type { OperatorConsultationRepository } from "./adapter-interface/repository/operatorConsultationRepository";
 import type { OperatorCostRepository } from "./adapter-interface/repository/operatorCostRepository";
 import type { OperatorOccupationRepository } from "./adapter-interface/repository/operatorOccupationRepository";
@@ -55,6 +56,7 @@ export type Dependencies = {
   twoFactorCredentials: TwoFactorCredentialRepository;
   twoFactorRecoveryCodes: TwoFactorRecoveryCodeRepository;
   twoFactorLoginChallenges: TwoFactorLoginChallengeRepository;
+  loginFailures: LoginFailureRepository;
   twoFactorSecretSealer: TwoFactorSecretSealer;
   twoFactorIssuer: string;
   tenantBenefits: TenantBenefitRepository;

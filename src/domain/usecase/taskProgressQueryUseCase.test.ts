@@ -173,3 +173,20 @@ describe("taskProgressGet", () => {
     ).rejects.toMatchObject({ kind: "not_found" });
   });
 });
+
+describe("taskProgressGet permission", () => {
+  it("rejects an actor without task_view even when the task is in scope", async () => {
+    const requester: Actor = {
+      ...actor,
+      id: "requester",
+      isOwner: false,
+      permissions: ["task_request"],
+    };
+
+    await expect(
+      taskProgressGet(dependenciesCreate() as never, requester, "task-1", {
+        asOf: null,
+      }),
+    ).rejects.toMatchObject({ kind: "forbidden" });
+  });
+});

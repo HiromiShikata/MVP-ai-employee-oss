@@ -1,5 +1,5 @@
 import type { Actor } from "../entity/actor";
-import { actorRequireTenant } from "../entity/actor";
+import { actorRequirePermission, actorRequireTenant } from "../entity/actor";
 import { DomainError } from "../entity/domainError";
 import type { Task, TaskWithDisplay } from "../entity/task";
 import { listPageValidate } from "./listPageValidate";
@@ -28,7 +28,7 @@ export async function taskList(
   actor: Actor,
   page: { limit: number; offset: number },
 ): Promise<TaskListResult> {
-  const tenantActor = actorRequireTenant(actor);
+  const tenantActor = actorRequirePermission(actor, "task_view");
   listPageValidate(page);
   const organizationIds = tenantActor.isOwner
     ? null
@@ -63,7 +63,8 @@ export async function taskGet(
   actor: Actor,
   id: string,
 ): Promise<TaskWithDisplay> {
-  const task = await taskLoadVisible(dependencies, actor, id);
+  const tenantActor = actorRequirePermission(actor, "task_view");
+  const task = await taskLoadVisible(dependencies, tenantActor, id);
   if (task.status !== "waiting") return task;
   const queue = await dependencies.tasks.openQueue(
     task.tenantId,

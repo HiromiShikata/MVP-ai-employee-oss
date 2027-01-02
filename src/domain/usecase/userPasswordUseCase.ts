@@ -8,8 +8,10 @@ import {
 } from "../entity/token";
 import { PASSWORD_MINIMUM_LENGTH, userEmailNormalize } from "../entity/user";
 import { hashPassword, verifyPassword } from "../password";
+import type { SessionRepository } from "./adapter-interface/repository/sessionRepository";
 import type { UserRepository } from "./adapter-interface/repository/userRepository";
 import type { Dependencies } from "./dependencies";
+import { sessionIssue } from "./sessionUseCase";
 
 export function userPasswordValidate(password: string): void {
   if (password.length < PASSWORD_MINIMUM_LENGTH) {
@@ -68,14 +70,24 @@ export async function userPasswordResetConfirm(
 
 export type UserPasswordChangeDependencies = {
   users: Pick<UserRepository, "findById" | "updatePasswordHash">;
+  sessions: Pick<
+    SessionRepository,
+    "create" | "deleteByUserId" | "findActorByUserId"
+  >;
+  now: () => Date;
 };
 
+/**
+ * Changes the password, revokes every existing session of the user, and issues
+ * one new session so that the client which made the change stays signed in.
+ * Returns the token of that new session.
+ */
 export async function userPasswordChange(
   dependencies: UserPasswordChangeDependencies,
   actor: Actor,
   currentPassword: string,
   newPassword: string,
-): Promise<void> {
+): Promise<string> {
   userPasswordValidate(newPassword);
   const user = await dependencies.users.findById(actor.id);
   if (
@@ -88,4 +100,7 @@ export async function userPasswordChange(
     actor.id,
     await hashPassword(newPassword),
   );
+  await dependencies.sessions.deleteByUserId(actor.id);
+  const issued = await sessionIssue(dependencies, actor.id);
+  return issued.token;
 }

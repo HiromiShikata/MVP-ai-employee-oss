@@ -1,4 +1,5 @@
 import type { AuditLogRepository } from "./adapter-interface/repository/auditLogRepository";
+import type { LoginFailureRepository } from "./adapter-interface/repository/loginFailureRepository";
 import type { SessionRepository } from "./adapter-interface/repository/sessionRepository";
 import type { TwoFactorCredentialRepository } from "./adapter-interface/repository/twoFactorCredentialRepository";
 import type { TwoFactorLoginChallengeRepository } from "./adapter-interface/repository/twoFactorLoginChallengeRepository";
@@ -12,6 +13,7 @@ export type TwoFactorDependencies = {
   twoFactorCredentials: TwoFactorCredentialRepository;
   twoFactorRecoveryCodes: TwoFactorRecoveryCodeRepository;
   twoFactorLoginChallenges: TwoFactorLoginChallengeRepository;
+  loginFailures: LoginFailureRepository;
   twoFactorSecretSealer: TwoFactorSecretSealer;
   auditLogs: AuditLogRepository;
   twoFactorIssuer: string;

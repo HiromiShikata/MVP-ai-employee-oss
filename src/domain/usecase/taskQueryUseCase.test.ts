@@ -36,6 +36,11 @@ const requester: Actor = {
   permissions: ["task_request"],
 };
 
+const requesterWithView: Actor = {
+  ...requester,
+  permissions: ["task_request", "task_view"],
+};
+
 const viewer: Actor = {
   ...requester,
   id: "viewer",
@@ -80,7 +85,7 @@ describe("task queries", () => {
     const deps = taskTestDependenciesCreate(state, { now });
 
     const ownerList = await taskList(deps, owner, { limit: 20, offset: 0 });
-    const memberList = await taskList(deps, requester, {
+    const memberList = await taskList(deps, requesterWithView, {
       limit: 20,
       offset: 0,
     });
@@ -88,6 +93,18 @@ describe("task queries", () => {
     expect(ownerList.items.map((t) => t.id)).toEqual(["own", "other"]);
     expect(memberList.items.map((t) => t.id)).toEqual(["own"]);
     expect(memberList.total).toBe(1);
+  });
+
+  it("rejects an actor without task_view from listing and reading tasks", async () => {
+    const state = stateCreate([taskOf("own", "waiting", 1, "org-own")]);
+    const deps = taskTestDependenciesCreate(state, { now });
+
+    await expect(
+      taskList(deps, requester, { limit: 20, offset: 0 }),
+    ).rejects.toMatchObject({ kind: "forbidden" });
+    await expect(taskGet(deps, requester, "own")).rejects.toMatchObject({
+      kind: "forbidden",
+    });
   });
 
   it("rejects pages outside the allowed limit and offset", async () => {
@@ -114,7 +131,9 @@ describe("task queries", () => {
     const state = stateCreate([taskOf("other", "waiting", 1, "org-other")]);
     const deps = taskTestDependenciesCreate(state, { now });
 
-    await expect(taskGet(deps, requester, "other")).rejects.toMatchObject({
+    await expect(
+      taskGet(deps, requesterWithView, "other"),
+    ).rejects.toMatchObject({
       kind: "not_found",
     });
     await expect(taskGet(deps, owner, "other")).resolves.toMatchObject({

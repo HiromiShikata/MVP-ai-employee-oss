@@ -33,6 +33,7 @@ async function setup(hasPassword: boolean) {
       },
     ],
   ]);
+  const sessions = new Map<string, string>();
   const dependencies: UserPasswordChangeDependencies = {
     users: {
       findById: async (id: string) => users.get(id) ?? null,
@@ -41,8 +42,21 @@ async function setup(hasPassword: boolean) {
         if (user) users.set(id, { ...user, passwordHash });
       },
     },
+    sessions: {
+      create: async (tokenHash: string, userId: string) => {
+        sessions.set(tokenHash, userId);
+      },
+      deleteByUserId: async (userId: string) => {
+        for (const [tokenHash, owner] of sessions) {
+          if (owner === userId) sessions.delete(tokenHash);
+        }
+      },
+      findActorByUserId: async (userId: string) =>
+        users.has(userId) ? actor : null,
+    },
+    now: () => new Date("2027-01-02T00:00:00Z"),
   };
-  return { dependencies, users };
+  return { dependencies, users, sessions };
 }
 
 describe("userPasswordChange", () => {
@@ -54,6 +68,40 @@ describe("userPasswordChange", () => {
     const stored = users.get(actor.id)?.passwordHash ?? "";
     expect(await verifyPassword(newPassword, stored)).toBe(true);
     expect(await verifyPassword(currentPassword, stored)).toBe(false);
+  });
+
+  it("revokes every existing session of the user and issues one new session", async () => {
+    const { dependencies, sessions } = await setup(true);
+    sessions.set("stolen-hash-1", actor.id);
+    sessions.set("stolen-hash-2", actor.id);
+    sessions.set("other-user-hash", "user-b");
+
+    const token = await userPasswordChange(
+      dependencies,
+      actor,
+      currentPassword,
+      newPassword,
+    );
+
+    expect(token.length).toBeGreaterThan(0);
+    expect(sessions.has("stolen-hash-1")).toBe(false);
+    expect(sessions.has("stolen-hash-2")).toBe(false);
+    expect(sessions.get("other-user-hash")).toBe("user-b");
+    expect([...sessions.values()].filter((id) => id === actor.id)).toHaveLength(
+      1,
+    );
+  });
+
+  it("keeps the existing sessions when the current password is wrong", async () => {
+    const { dependencies, sessions } = await setup(true);
+    sessions.set("existing-hash", actor.id);
+
+    await expect(
+      userPasswordChange(dependencies, actor, "Wrong-Password-1", newPassword),
+    ).rejects.toMatchObject({ kind: "invalid" });
+
+    expect(sessions.get("existing-hash")).toBe(actor.id);
+    expect(sessions.size).toBe(1);
   });
 
   it.each([
