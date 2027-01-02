@@ -53,6 +53,7 @@ type TaskRow = {
   body: string;
   status: TaskStatus;
   heldReason: string | null;
+  costLimitHeld: number;
   operatorGuided: number;
   position: number;
   estimatedMinutes: number | null;
@@ -117,7 +118,7 @@ function heldReasonOf(value: string | null): TaskHeldReason | null {
 }
 
 const TASK_COLUMNS =
-  "id, tenant_id AS tenantId, employee_id AS employeeId, organization_id AS organizationId, task_type_id AS taskTypeId, title, body, status, held_reason AS heldReason, operator_guided AS operatorGuided, position, estimated_minutes AS estimatedMinutes, estimated_finish_at AS estimatedFinishAt, started_at AS startedAt, created_at AS createdAt";
+  "id, tenant_id AS tenantId, employee_id AS employeeId, organization_id AS organizationId, task_type_id AS taskTypeId, title, body, status, held_reason AS heldReason, cost_limit_held AS costLimitHeld, operator_guided AS operatorGuided, position, estimated_minutes AS estimatedMinutes, estimated_finish_at AS estimatedFinishAt, started_at AS startedAt, created_at AS createdAt";
 
 function taskOf(row: TaskRow): Task {
   return {
@@ -130,6 +131,7 @@ function taskOf(row: TaskRow): Task {
     body: row.body,
     status: row.status,
     heldReason: heldReasonOf(row.heldReason),
+    costLimitHeld: row.costLimitHeld === 1,
     operatorGuided: row.operatorGuided === 1,
     position: row.position,
     estimatedMinutes: row.estimatedMinutes,
@@ -233,7 +235,7 @@ export class D1TaskRunnerRepository
     try {
       const result = await this.database
         .prepare(
-          "UPDATE tasks SET status = ?, held_reason = NULL, started_at = ? WHERE tenant_id = ? AND id = ? AND status = 'waiting'",
+          "UPDATE tasks SET status = ?, held_reason = NULL, cost_limit_held = 0, started_at = ? WHERE tenant_id = ? AND id = ? AND status = 'waiting'",
         )
         .bind(task.status, task.startedAt, task.tenantId, task.id)
         .run();
@@ -250,11 +252,12 @@ export class D1TaskRunnerRepository
     try {
       await this.database
         .prepare(
-          "UPDATE tasks SET status = ?, held_reason = ?, operator_guided = ?, estimated_minutes = ?, estimated_finish_at = ?, started_at = ? WHERE tenant_id = ? AND id = ?",
+          "UPDATE tasks SET status = ?, held_reason = ?, cost_limit_held = ?, operator_guided = ?, estimated_minutes = ?, estimated_finish_at = ?, started_at = ? WHERE tenant_id = ? AND id = ?",
         )
         .bind(
           task.status,
           heldReasonToDb(task.heldReason),
+          task.costLimitHeld ? 1 : 0,
           task.operatorGuided ? 1 : 0,
           task.estimatedMinutes,
           task.estimatedFinishAt,
@@ -447,6 +450,34 @@ export class D1TaskRunnerRepository
         startedAt: string;
       }>();
     return rows.results;
+  }
+
+  public async sumRecordedAiCostYen(): Promise<number> {
+    const row = await this.database
+      .prepare(
+        `SELECT COALESCE(SUM(cost_yen), 0) AS costYen FROM (
+           SELECT cost_yen FROM task_step_run_ai_usages
+           UNION ALL
+           SELECT cost_yen FROM task_planning_ai_usages
+         )`,
+      )
+      .first<{ costYen: number }>();
+    return row?.costYen ?? 0;
+  }
+
+  public async listCostLimitHeldTasks(
+    tenantId: string,
+    employeeId: string,
+  ): Promise<Task[]> {
+    const rows = await this.database
+      .prepare(
+        `SELECT ${TASK_COLUMNS} FROM tasks
+         WHERE tenant_id = ? AND employee_id = ? AND cost_limit_held = 1
+         ORDER BY position`,
+      )
+      .bind(tenantId, employeeId)
+      .all<TaskRow>();
+    return rows.results.map(taskOf);
   }
 
   public async listResults(

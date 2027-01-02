@@ -97,6 +97,21 @@ export class InMemoryTaskRunnerRepository implements TaskRunnerRepository {
     return working ? structuredClone(working) : null;
   }
 
+  public async listCostLimitHeldTasks(
+    tenantId: string,
+    employeeId: string,
+  ): Promise<Task[]> {
+    return [...this.tasks.values()]
+      .filter(
+        (task) =>
+          task.tenantId === tenantId &&
+          task.employeeId === employeeId &&
+          task.costLimitHeld === true,
+      )
+      .sort((left, right) => left.position - right.position)
+      .map((task) => structuredClone(task));
+  }
+
   public async listWaitingTasks(
     tenantId: string,
     employeeId: string,
@@ -156,6 +171,13 @@ export class InMemoryTaskRunnerRepository implements TaskRunnerRepository {
       }
     }
     this.tasks.set(task.id, structuredClone(task));
+  }
+
+  public async sumRecordedAiCostYen(): Promise<number> {
+    return [...this.aiUsages, ...this.planningAiUsages].reduce(
+      (total, usage) => total + usage.costYen,
+      0,
+    );
   }
 
   public async openQueue(
