@@ -42,6 +42,7 @@ async function organizationValidate(
   tenantId: string,
   id: string,
   input: { name: string; code: string; parentOrganizationId: string | null },
+  preservedParentOrganizationId: string | null = null,
 ): Promise<Organization> {
   const name = input.name.trim();
   const code = input.code.trim();
@@ -65,7 +66,9 @@ async function organizationValidate(
       const visibleOrganizationIds =
         await dependencies.users.viewableOrganizationIds(actor.id);
       if (!visibleOrganizationIds.includes(parent.id)) {
-        throw new DomainError("invalid", "親部署が見つかりません");
+        if (parent.id !== preservedParentOrganizationId) {
+          throw new DomainError("invalid", "親部署が見つかりません");
+        }
       }
     }
     const descendants = new Set<string>();
@@ -118,15 +121,37 @@ export async function organizationUpdate(
   dependencies: Dependencies,
   actor: Actor,
   id: string,
-  input: { name: string; code: string; parentOrganizationId: string | null },
+  input: {
+    name: string;
+    code: string;
+    parentOrganizationId?: string | null;
+  },
 ): Promise<Organization> {
-  const { tenantId } = await organizationRequire(dependencies, actor, id);
+  const { tenantId, organization: currentOrganization } =
+    await organizationRequire(dependencies, actor, id);
+  let parentOrganizationId = input.parentOrganizationId;
+  let preservedParentOrganizationId: string | null = null;
+  if (parentOrganizationId === undefined) {
+    parentOrganizationId = currentOrganization.parentOrganizationId;
+    preservedParentOrganizationId = parentOrganizationId;
+  } else if (parentOrganizationId === null && !actor.isOwner) {
+    const visibleOrganizationIds =
+      await dependencies.users.viewableOrganizationIds(actor.id);
+    if (
+      currentOrganization.parentOrganizationId !== null &&
+      !visibleOrganizationIds.includes(currentOrganization.parentOrganizationId)
+    ) {
+      parentOrganizationId = currentOrganization.parentOrganizationId;
+      preservedParentOrganizationId = parentOrganizationId;
+    }
+  }
   const organization = await organizationValidate(
     dependencies,
     actor,
     tenantId,
     id,
-    input,
+    { ...input, parentOrganizationId: parentOrganizationId ?? null },
+    preservedParentOrganizationId,
   );
   await dependencies.organizations.update(organization);
   return organization;
