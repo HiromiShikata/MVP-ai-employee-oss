@@ -13,6 +13,24 @@ npm run start:local
 
 The environment variables are `SEED_PASSWORD`, `SEED_OWNER_EMAIL`, `SEED_SUPER_ADMIN_EMAIL`, `APP_ORIGIN`, `AWS_SES_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `MAIL_FROM`, `OPERATOR_EMAIL`, and `TWO_FACTOR_SECRET_KEY`. `TWO_FACTOR_SECRET_KEY` is a Base64-encoded 32-byte key used to encrypt the two-factor authentication secret and is not stored in the repository. For local execution, put the output of `TWO_FACTOR_SECRET_KEY=$(openssl rand -base64 32)` in `.dev.vars`. In production, configure it before release with `wrangler secret put TWO_FACTOR_SECRET_KEY`. Local execution uses Wrangler's local D1 and R2 emulation.
 
+## Walkthrough in GitHub Actions
+
+The `Walkthrough` workflow (`.github/workflows/walkthrough.yml`) starts the product with seed data and drives it with Playwright at 1280 px and 390 px. Start it by hand:
+
+```sh
+gh workflow run walkthrough.yml -R HiromiShikata/MVP-ai-employee-oss -f app_ref=main -f spec_ref=main -f filter=
+```
+
+`app_ref` is the product to run, `spec_ref` is where `e2e/walkthrough/` is taken from, and `filter` keeps only spec files whose path contains the text (empty runs all). Each spec file runs as its own job and uploads an artifact named `walkthrough-{spec}` even when it fails.
+
+Download the screens with the run ID from `gh run list -R HiromiShikata/MVP-ai-employee-oss --workflow walkthrough.yml`:
+
+```sh
+gh run download <run-id> -R HiromiShikata/MVP-ai-employee-oss -D walkthrough-screens
+```
+
+Each page is `walkthrough-{spec}/screens/{use case}-{screen}-{width}.png`. To add a use case, add `e2e/walkthrough/{name}.spec.ts`; the workflow finds it without changes.
+
 ## Deploying to Cloudflare
 
 Deployment runs only from the `Deploy Cloudflare` workflow (`.github/workflows/deploy-cloudflare.yml`), started by hand with `workflow_dispatch`. Merging to `main` does not deploy.

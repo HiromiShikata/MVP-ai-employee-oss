@@ -1,0 +1,168 @@
+name: Walkthrough
+
+# Manual runs only. Runs the product with seed data and drives it with
+# Playwright at 1280 px and 390 px. No secrets are used: every seed value and
+# the two-factor key are generated inside the job and discarded with it.
+on:
+  workflow_dispatch:
+    inputs:
+      app_ref:
+        description: "Git ref (branch, tag or SHA) of the application to run."
+        required: true
+        default: "main"
+        type: string
+      spec_ref:
+        description: "Git ref the walkthrough specs (e2e/walkthrough/) are taken from. Use the same value as app_ref to test one version."
+        required: true
+        default: "main"
+        type: string
+      filter:
+        description: "Optional text. Only spec files whose path contains it run. Empty runs every spec."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    outputs:
+      specs: ${{ steps.list.outputs.specs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.spec_ref }}
+          persist-credentials: false
+      - name: List walkthrough specs as a matrix
+        id: list
+        env:
+          FILTER: ${{ inputs.filter }}
+        run: |
+          set -euo pipefail
+          specs=$(find e2e/walkthrough -maxdepth 1 -name '*.spec.ts' | sort \
+            | while IFS= read -r f; do
+                case "$f" in *"$FILTER"*) printf '%s\n' "$f" ;; esac
+              done \
+            | jq -R -c 'select(length > 0) | {path: ., label: (split("/") | last | sub("\\.spec\\.ts$"; ""))}' \
+            | jq -s -c '.')
+          if [ "$specs" = "[]" ]; then
+            echo "No walkthrough spec matches the filter: '$FILTER'" >&2
+            exit 1
+          fi
+          echo "$specs" | jq -r '.[].path'
+          echo "specs=$specs" >> "$GITHUB_OUTPUT"
+
+  walkthrough:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        spec: ${{ fromJSON(needs.plan.outputs.specs) }}
+    name: walkthrough (${{ matrix.spec.label }})
+    env:
+      WALKTHROUGH_OUTPUT_DIR: ${{ github.workspace }}/walkthrough-output
+    steps:
+      - name: Check out the application
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.app_ref }}
+          path: app
+          persist-credentials: false
+      - name: Check out the walkthrough specs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.spec_ref }}
+          path: specs
+          persist-credentials: false
+      - name: Copy the walkthrough directory into the application
+        env:
+          APP_REF: ${{ inputs.app_ref }}
+          SPEC_REF: ${{ inputs.spec_ref }}
+          SPEC_PATH: ${{ matrix.spec.path }}
+        run: |
+          set -euo pipefail
+          rm -rf app/e2e/walkthrough
+          mkdir -p app/e2e
+          cp -r specs/e2e/walkthrough app/e2e/walkthrough
+          mkdir -p "$WALKTHROUGH_OUTPUT_DIR"
+          {
+            echo "### Refs"
+            echo "- application: \`$(git -C app rev-parse HEAD)\` from \`$APP_REF\`"
+            echo "- specs: \`$(git -C specs rev-parse HEAD)\` from \`$SPEC_REF\`"
+            echo "- spec: \`$SPEC_PATH\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install dependencies
+        working-directory: app
+        run: npm ci
+      - name: Restore Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('app/package-lock.json') }}
+      - name: Install Chromium
+        working-directory: app
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: node_modules/.bin/playwright install --with-deps chromium
+      - name: Install Chromium system dependencies
+        working-directory: app
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: node_modules/.bin/playwright install-deps chromium
+      - name: Generate seed values for this run only
+        working-directory: app
+        run: |
+          set -euo pipefail
+          {
+            echo "SEED_PASSWORD=$(openssl rand -hex 16)"
+            echo "SEED_OWNER_EMAIL=owner@example.com"
+            echo "SEED_SUPER_ADMIN_EMAIL=admin@example.com"
+          } >> "$GITHUB_ENV"
+          printf 'TWO_FACTOR_SECRET_KEY=%s\n' "$(openssl rand -base64 32)" > .dev.vars
+      - name: Migrate and seed the local database
+        working-directory: app
+        run: |
+          set -euo pipefail
+          npm run db:migrate:local
+          npm run seed:local
+      - name: Start the application
+        working-directory: app
+        run: |
+          set -euo pipefail
+          nohup npm run start:local > "$WALKTHROUGH_OUTPUT_DIR/app-server.log" 2>&1 &
+          for _ in $(seq 1 120); do
+            if curl -fs -o /dev/null http://localhost:8787/login; then
+              echo "application is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "application did not start" >&2
+          tail -n 200 "$WALKTHROUGH_OUTPUT_DIR/app-server.log" >&2
+          exit 1
+      - name: Run the walkthrough spec at 1280 px and 390 px
+        working-directory: app
+        env:
+          WALKTHROUGH_BASE_URL: http://localhost:8787
+          SPEC_PATH: ${{ matrix.spec.path }}
+        run: |
+          set -o pipefail
+          node_modules/.bin/playwright test -c e2e/walkthrough/playwright.config.ts "$SPEC_PATH" 2>&1 \
+            | tee "$WALKTHROUGH_OUTPUT_DIR/playwright.log"
+      - name: Upload screens and failure output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: walkthrough-${{ matrix.spec.label }}
+          path: walkthrough-output/
+          if-no-files-found: warn
+          retention-days: 14
