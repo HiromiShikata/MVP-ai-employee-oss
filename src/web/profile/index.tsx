@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { DataState } from "../shared/adapter/presentation/DataState";
 import { PageHeading } from "../shared/adapter/presentation/PageHeading";
 import { apiRequest } from "../shared/adapter/repository/apiClient";
 import { useMutation } from "../shared/adapter/repository/useMutation";
-import type { Actor } from "../shared/domain/types";
+import { useResource } from "../shared/adapter/repository/useResource";
+import type { Actor, UserNotificationPreference } from "../shared/domain/types";
+import { NotificationPreferenceForm } from "./adapter/presentation/NotificationPreferenceForm";
 import { PasswordChangeForm } from "./adapter/presentation/PasswordChangeForm";
 import { ProfileForm } from "./adapter/presentation/ProfileForm";
 import { TwoFactorSettings } from "./adapter/presentation/TwoFactorSettings";
@@ -23,6 +26,20 @@ export function ProfilePage({
     onActorChange(await apiRequest<Actor>("PUT", "/api/profile", { name }));
     return "保存しました";
   });
+  const notification = useResource<UserNotificationPreference>(
+    "/api/profile/notification-preference",
+  );
+  const saveNotification = useMutation<UserNotificationPreference>(
+    async (preference) => {
+      await apiRequest(
+        "PUT",
+        "/api/profile/notification-preference",
+        preference,
+      );
+      await notification.reload();
+      return "保存しました";
+    },
+  );
   const password = useMutation<{
     currentPassword: string;
     newPassword: string;
@@ -65,6 +82,24 @@ export function ProfilePage({
         onSubmit={profile.submit}
         onPhotoChange={uploadPhoto.submit}
       />
+      {notification.data ? (
+        <NotificationPreferenceForm
+          key={`${notification.data.inApp}-${notification.data.email}`}
+          inApp={notification.data.inApp}
+          email={notification.data.email}
+          pending={saveNotification.pending}
+          failure={saveNotification.failure}
+          message={saveNotification.message}
+          onSubmit={saveNotification.submit}
+        />
+      ) : (
+        <DataState
+          loading={notification.error === null}
+          error={notification.error}
+          empty={false}
+          emptyText=""
+        />
+      )}
       <PasswordChangeForm
         pending={password.pending}
         failure={password.failure}

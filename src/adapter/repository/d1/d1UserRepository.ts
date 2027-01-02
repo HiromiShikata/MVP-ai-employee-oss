@@ -3,6 +3,7 @@ import type {
   UserStatus,
   UserSummary,
 } from "../../../domain/entity/user";
+import type { UserNotificationPreference } from "../../../domain/entity/userNotificationPreference";
 import type {
   UserCreate,
   UserListQuery,
@@ -238,6 +239,33 @@ export class D1UserRepository implements UserRepository {
     await this.database
       .prepare("UPDATE users SET status = ? WHERE id = ?")
       .bind(status, userId)
+      .run();
+  }
+
+  async findNotificationPreference(
+    userId: string,
+  ): Promise<UserNotificationPreference | null> {
+    const row = await this.database
+      .prepare("SELECT notify_in_app, notify_email FROM users WHERE id = ?")
+      .bind(userId)
+      .first<{ notify_in_app: number; notify_email: number }>();
+    return row
+      ? {
+          inApp: row.notify_in_app === 1,
+          email: row.notify_email === 1,
+        }
+      : null;
+  }
+
+  async updateNotificationPreference(
+    userId: string,
+    preference: UserNotificationPreference,
+  ): Promise<void> {
+    await this.database
+      .prepare(
+        "UPDATE users SET notify_in_app = ?, notify_email = ? WHERE id = ?",
+      )
+      .bind(preference.inApp ? 1 : 0, preference.email ? 1 : 0, userId)
       .run();
   }
 

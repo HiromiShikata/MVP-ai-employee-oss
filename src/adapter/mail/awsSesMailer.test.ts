@@ -28,6 +28,14 @@ describe("AwsSesMailer", () => {
       "パスワードの再設定",
       "次の URL からパスワードを再設定してください（1 時間有効）。\nhttps://example.test/password-reset/token",
     ],
+    [
+      "user notification",
+      "sendUserNotification",
+      "user@example.test",
+      "次の知らせです",
+      "AI社員からのお知らせ",
+      "次の知らせです",
+    ],
   ] as const)(
     "sends one SES email for a %s mail with From, To, Subject and Body",
     async (_name, method, to, url, subject, text) => {

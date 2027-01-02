@@ -570,6 +570,43 @@ describe("settings, profile, imports and roles", () => {
     });
   });
 
+  it("saves the chosen notification channels from the profile", async () => {
+    resourceData.set("/api/profile/notification-preference", {
+      inApp: true,
+      email: false,
+    });
+    apiRequestMock.mockResolvedValue(null);
+    render(<ProfilePage actor={actor} onActorChange={() => undefined} />);
+
+    fireEvent.click(screen.getByLabelText("メール"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "知らせの受け方を保存" }),
+    );
+
+    await vi.waitFor(() =>
+      expect(apiRequestMock).toHaveBeenCalledWith(
+        "PUT",
+        "/api/profile/notification-preference",
+        { inApp: true, email: true },
+      ),
+    );
+  });
+
+  it("does not let the last notification channel be turned off", async () => {
+    resourceData.set("/api/profile/notification-preference", {
+      inApp: true,
+      email: false,
+    });
+    render(<ProfilePage actor={actor} onActorChange={() => undefined} />);
+
+    const inApp = screen.getByLabelText("画面の知らせ") as HTMLInputElement;
+    expect(inApp.checked).toBe(true);
+    expect(inApp.disabled).toBe(true);
+    expect((screen.getByLabelText("メール") as HTMLInputElement).disabled).toBe(
+      false,
+    );
+  });
+
   it("uploads a profile photo", async () => {
     apiRequestMock.mockResolvedValue(actor);
     render(<ProfilePage actor={actor} onActorChange={() => undefined} />);
