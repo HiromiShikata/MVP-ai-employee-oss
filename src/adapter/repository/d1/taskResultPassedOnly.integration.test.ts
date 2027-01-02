@@ -34,6 +34,7 @@ describe("customer-facing task result passed-only contract", {
 
   beforeEach(async () => {
     await harness.reset();
+    harness.env.TASK_REVISION_ENABLED = "true";
     const now = new Date().toISOString();
     const ownerUser = await userInsertStatement(harness.env.DB, {
       id: "owner",

@@ -33,6 +33,7 @@ import {
   TASK_SEARCH_PAGE_SIZE,
   useTaskSearch,
 } from "./adapter/repository/useTaskSearch";
+import { taskRevisionEnabled } from "./taskRevisionFeature";
 
 function actorCanRequest(actor: Actor): boolean {
   return actor.isOwner || actor.permissions.includes("task_request");
@@ -195,8 +196,16 @@ export function TaskDetailPage({
   const current = task.data;
   const result = progress.data?.result ?? null;
   const live = progress.asOf === "";
+  const latestVersion = progress.data?.resultVersions?.at(-1)?.version ?? null;
+  const latestSelected =
+    result !== null &&
+    (progress.version === null || progress.version === latestVersion);
+  const hasUnresolvedRevision =
+    result?.revisionRequests.some(
+      (request) => request.resolvedTaskResultId === null,
+    ) ?? false;
   const accept =
-    canRequest && live && current?.status === "delivered" ? (
+    canRequest && live && current?.status === "delivered" && latestSelected ? (
       <Button
         className="h-11 px-5 text-base font-bold"
         disabled={act.pending}
@@ -274,6 +283,8 @@ export function TaskDetailPage({
             progress={progress.data}
             asOf={progress.asOf}
             onAsOfChange={progress.selectAsOf}
+            version={progress.version}
+            onVersionChange={progress.selectVersion}
           />
           {result ? (
             <TaskResultView
@@ -281,13 +292,20 @@ export function TaskDetailPage({
               result={result}
               actions={accept}
               revisable={
+                taskRevisionEnabled() &&
                 canRequest &&
                 live &&
+                latestSelected &&
                 current.status !== "completed" &&
                 current.status !== "canceled"
               }
               pending={revision.pending}
               failure={revision.failure}
+              revising={
+                latestSelected &&
+                hasUnresolvedRevision &&
+                (current.status === "waiting" || current.status === "working")
+              }
               onRequestRevisions={(requests) =>
                 new Promise<boolean>((onSent) => {
                   void revision.submit({

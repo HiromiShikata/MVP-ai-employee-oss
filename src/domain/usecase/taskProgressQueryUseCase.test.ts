@@ -119,6 +119,14 @@ describe("taskProgressGet", () => {
         },
       ],
       remainingMinutes: 90,
+      resolvedRevisionRequests: [],
+      resultVersions: [
+        {
+          id: "result-passed",
+          version: 2,
+          createdAt: "2026-12-30T01:30:00.000Z",
+        },
+      ],
       result: {
         id: "result-passed",
         version: 2,
@@ -141,6 +149,7 @@ describe("taskProgressGet", () => {
             body: "2行目を直す",
             requesterName: "高橋健一",
             resolvedTaskResultId: null,
+            resolvedVersion: null,
           },
         ],
       },

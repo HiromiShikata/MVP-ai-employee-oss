@@ -1,0 +1,3 @@
+ALTER TABLE task_steps ADD COLUMN round INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE task_results ADD COLUMN round INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE task_result_revision_requests ADD COLUMN round INTEGER;

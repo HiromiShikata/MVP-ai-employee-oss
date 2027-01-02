@@ -59,7 +59,32 @@ export async function claimNextTask(
     await deps.repository.listWaitingTasks(input.tenantId, input.employeeId)
   )[0];
   if (!next) {
-    return null;
+    const delivered = await deps.repository.findDeliveredRevisionTask(
+      input.tenantId,
+      input.employeeId,
+    );
+    if (!delivered) return null;
+    const requests = (
+      await deps.repository.listRevisionRequests(input.tenantId, delivered.id)
+    ).filter((request) => request.resolvedTaskResultId === null);
+    const results = await deps.repository.listResults(
+      input.tenantId,
+      delivered.id,
+    );
+    const latestDelivered = results
+      .filter((result) => result.status === "delivered")
+      .sort((left, right) => right.version - left.version)[0];
+    if (!latestDelivered || requests.length === 0) return null;
+    const resumed: Task = {
+      ...delivered,
+      status: "working",
+      heldReason: null,
+    };
+    await deps.repository.saveTask(resumed);
+    return {
+      task: resumed,
+      steps: await deps.repository.listSteps(input.tenantId, delivered.id),
+    };
   }
   const claimed: Task = {
     ...next,
@@ -131,6 +156,56 @@ export async function planTaskSteps(
   );
   await deps.repository.saveTask({
     ...task,
+    estimatedMinutes: input.estimatedMinutes,
+    estimatedFinishAt: finishAt.toISOString(),
+  });
+  return steps;
+}
+
+export async function planTaskRevisionSteps(
+  deps: TaskRunnerDependencies,
+  input: {
+    tenantId: string;
+    taskId: string;
+    estimatedMinutes: number;
+    steps: { kind: TaskStepKind; instruction: string }[];
+    revisionRequestIds: string[];
+  },
+): Promise<TaskStep[]> {
+  const task = await findWorkingTaskOrThrow(deps, input.tenantId, input.taskId);
+  if (
+    input.steps.length === 0 ||
+    !Number.isInteger(input.estimatedMinutes) ||
+    input.estimatedMinutes <= 0
+  ) {
+    throw new DomainError("invalid", "直しの工程が不正です");
+  }
+  const existing = await deps.repository.listSteps(input.tenantId, task.id);
+  const position = existing.reduce(
+    (maximum, step) => Math.max(maximum, step.position),
+    0,
+  );
+  const round =
+    existing.reduce((maximum, step) => Math.max(maximum, step.round ?? 0), 0) +
+    1;
+  const steps = input.steps.map((step, index) => ({
+    id: deps.newId(),
+    tenantId: input.tenantId,
+    taskId: task.id,
+    position: position + index + 1,
+    round,
+    kind: step.kind,
+    status: "waiting" as const,
+    instruction: step.instruction,
+  }));
+  const finishAt = new Date(
+    deps.now().getTime() + input.estimatedMinutes * 60_000,
+  );
+  await deps.repository.startTaskRevisionRound({
+    tenantId: input.tenantId,
+    taskId: task.id,
+    steps,
+    revisionRequestIds: input.revisionRequestIds,
     estimatedMinutes: input.estimatedMinutes,
     estimatedFinishAt: finishAt.toISOString(),
   });
@@ -264,11 +339,20 @@ export async function recordTaskResult(
     throw new DomainError("invalid", "この仕事には成果を書けません");
   }
   const existing = await deps.repository.listResults(input.tenantId, task.id);
+  const steps = await deps.repository.listSteps(input.tenantId, task.id);
   const result: TaskResult = {
     id: deps.newId(),
     tenantId: input.tenantId,
     taskId: task.id,
-    version: existing.length + 1,
+    version:
+      existing.reduce(
+        (maximum, result) => Math.max(maximum, result.version),
+        0,
+      ) + 1,
+    round: steps.reduce(
+      (maximum, step) => Math.max(maximum, step.round ?? 0),
+      0,
+    ),
     body: input.body,
     status: "draft",
     createdAt: deps.now().toISOString(),
@@ -333,6 +417,7 @@ export async function deliverTaskResult(
     tenantId: string;
     taskResultId: string;
     requiredReviewers: string[];
+    revisionRequestIds: string[];
   },
 ): Promise<TaskResult> {
   const result = await deps.repository.findResult(
@@ -342,11 +427,14 @@ export async function deliverTaskResult(
   if (!result) {
     throw new DomainError("not_found", "成果が見つかりません");
   }
-  const task = await findWorkingTaskOrThrow(
-    deps,
-    input.tenantId,
-    result.taskId,
-  );
+  const task = await deps.repository.findTask(input.tenantId, result.taskId);
+  if (!task) throw new DomainError("not_found", "仕事が見つかりません");
+  if (task.status === "delivered" && result.status === "delivered") {
+    return result;
+  }
+  if (task.status !== "working") {
+    throw new DomainError("invalid", "作業中の仕事ではありません");
+  }
   const reviews = await deps.repository.listResultReviews(
     input.tenantId,
     result.id,
@@ -367,11 +455,11 @@ export async function deliverTaskResult(
     );
   }
   const delivered: TaskResult = { ...result, status: "delivered" };
-  await deps.repository.saveResult(delivered);
-  await deps.repository.saveTask({
-    ...task,
-    status: "delivered",
-    heldReason: null,
+  await deps.repository.deliverTaskResultAtomic({
+    tenantId: input.tenantId,
+    taskId: task.id,
+    taskResultId: result.id,
+    revisionRequestIds: input.revisionRequestIds,
   });
   return delivered;
 }

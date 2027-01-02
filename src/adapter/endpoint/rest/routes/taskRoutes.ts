@@ -1,5 +1,6 @@
 import type { Actor } from "../../../../domain/entity/actor";
 import { actorRequireTenant } from "../../../../domain/entity/actor";
+import { DomainError } from "../../../../domain/entity/domainError";
 import { taskCreate } from "../../../../domain/usecase/taskCreateUseCase";
 import { taskProgressGet } from "../../../../domain/usecase/taskProgressQueryUseCase";
 import {
@@ -30,6 +31,14 @@ const pageOf = (url: URL) => ({
   limit: Number(url.searchParams.get("limit") ?? 20),
   offset: Number(url.searchParams.get("offset") ?? 0),
 });
+
+export function requestedVersionOf(value: string | null): number | null {
+  if (value === null || value === "latest") return null;
+  if (!/^[1-9][0-9]*$/.test(value)) {
+    throw new DomainError("invalid", "成果の版の指定が正しくありません");
+  }
+  return Number(value);
+}
 
 export const taskRoutes: {
   method: string;
@@ -107,7 +116,13 @@ export const taskRoutes: {
           scopedDependencies(c.dependencies, actor),
           actor,
           parameter(c),
-          { asOf: c.url.searchParams.get("asOf") },
+          {
+            asOf: c.url.searchParams.get("asOf"),
+            version:
+              c.dependencies.taskRevisionEnabled === true
+                ? requestedVersionOf(c.url.searchParams.get("version"))
+                : null,
+          },
         ),
       ),
   },
@@ -127,6 +142,9 @@ export const taskRoutes: {
     method: "POST",
     pattern: /^\/api\/tasks\/([^/]+)\/revision-requests$/,
     handle: async (c, actor) => {
+      if (c.dependencies.taskRevisionEnabled !== true) {
+        throw new DomainError("invalid", "直しの依頼は、まだ使えません");
+      }
       const body = await requestBodyRead(c.request);
       return responseJson(
         await taskResultRevisionRequestCreate(

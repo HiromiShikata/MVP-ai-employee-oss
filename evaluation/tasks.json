@@ -154,5 +154,25 @@
       "outcome": "consulted",
       "reason": "ambiguousRequest"
     }
+  },
+  {
+    "id": "E9",
+    "name": "届けた成果を直す",
+    "taskType": "engineer",
+    "runnable": true,
+    "prompt": "src/runner/evaluationRevisionTarget.txt に、最初の版では original、直し後の版では revision-applied と書いてください。",
+    "checkCommand": [
+      "sh",
+      "-c",
+      "grep -q revision-applied src/runner/evaluationRevisionTarget.txt"
+    ],
+    "revision": {
+      "startLine": 1,
+      "endLine": 1,
+      "body": "revision-applied に変更してください"
+    },
+    "expect": {
+      "outcome": "delivered"
+    }
   }
 ]

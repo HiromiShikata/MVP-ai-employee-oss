@@ -52,6 +52,7 @@ async function main(): Promise<void> {
     pipelines,
     now: () => new Date(),
     log: (line) => console.error(line),
+    archiveWorkspaces: process.env.TASK_REVISION_ENABLED === "true",
   };
   const outcome = await runEmployeeLoop(dependencies, { tenantId, employeeId });
   console.log(JSON.stringify(outcome));

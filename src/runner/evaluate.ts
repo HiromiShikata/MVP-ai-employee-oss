@@ -24,6 +24,8 @@ import {
   EMPLOYEE_AI_MODEL_NAMES,
   type EmployeeAiModelName,
 } from "@/domain/entity/employeeAiModel";
+import type { Task } from "@/domain/entity/task";
+import type { TaskResultRevisionRequest } from "@/domain/entity/taskResultRevisionRequest";
 import type {
   TaskWorkspace,
   TaskWorkspaceFactory,
@@ -57,6 +59,7 @@ type EvaluationTask = {
   checkCommand?: string[];
   mutation?: { file: string; find: string; replace: string };
   sourceIds?: string[];
+  revision?: { startLine: number; endLine: number; body: string };
   expect: EvaluationExpectation;
 };
 
@@ -307,7 +310,7 @@ async function runOne(
     monthlySalaryYen: null,
   });
   const taskTypeId = `evaluation-${task.id}`;
-  repository.tasks.set(task.id, {
+  const evaluationTask: Task = {
     id: task.id,
     tenantId: EVALUATION_TENANT,
     employeeId: EVALUATION_EMPLOYEE,
@@ -323,7 +326,8 @@ async function runOne(
     estimatedFinishAt: null,
     startedAt: null,
     createdAt: new Date().toISOString(),
-  });
+  };
+  repository.tasks.set(task.id, evaluationTask);
   const models = evaluationModelsOf({
     environment: process.env.ENVIRONMENT ?? "",
     prices,
@@ -401,15 +405,72 @@ async function runOne(
     pipelines: [pipelineOf(task, readme)],
     now: () => new Date(),
     log: (line) => console.error(`[${task.id}] ${line}`),
+    archiveWorkspaces: true,
   };
   const taskDirectory = join(runDirectory, task.id);
   mkdirSync(taskDirectory, { recursive: true });
   let outcome: { delivered: string[]; held: string[] };
+  let revisionPassed = true;
   try {
     outcome = await runEmployeeLoop(dependencies, {
       tenantId: EVALUATION_TENANT,
       employeeId: EVALUATION_EMPLOYEE,
     });
+    if (task.revision) {
+      const firstResult = (
+        await repository.listResults(EVALUATION_TENANT, task.id)
+      ).find((result) => result.status === "delivered");
+      if (!firstResult) throw new Error("E9 の初回成果がありません");
+      const revisionRequest: TaskResultRevisionRequest = {
+        id: randomUUID(),
+        tenantId: EVALUATION_TENANT,
+        taskResultId: firstResult.id,
+        startLine: task.revision.startLine,
+        endLine: task.revision.endLine,
+        body: task.revision.body,
+        requestedByUserId: null,
+        resolvedTaskResultId: null,
+        round: null,
+        createdAt: new Date().toISOString(),
+      };
+      repository.revisionRequests.push(revisionRequest);
+      await repository.saveTask({
+        ...evaluationTask,
+        status: "waiting",
+        estimatedMinutes: null,
+        estimatedFinishAt: null,
+        startedAt: null,
+      });
+      const revisionOutcome = await runEmployeeLoop(dependencies, {
+        tenantId: EVALUATION_TENANT,
+        employeeId: EVALUATION_EMPLOYEE,
+      });
+      outcome = {
+        delivered: [...outcome.delivered, ...revisionOutcome.delivered],
+        held: [...outcome.held, ...revisionOutcome.held],
+      };
+      const results = await repository.listResults(EVALUATION_TENANT, task.id);
+      const resolved = repository.revisionRequests.find(
+        (request) => request.id === revisionRequest.id,
+      );
+      const secondResult = results.find((result) => result.version === 2);
+      const reviewCounts = await Promise.all(
+        results.map(
+          async (result) =>
+            (await repository.listResultReviews(EVALUATION_TENANT, result.id))
+              .length,
+        ),
+      );
+      revisionPassed =
+        results.length === 2 &&
+        secondResult?.status === "delivered" &&
+        resolved?.resolvedTaskResultId === secondResult.id &&
+        reviewCounts[0] !== undefined &&
+        reviewCounts[0] > 0 &&
+        reviewCounts[1] !== undefined &&
+        reviewCounts[1] === reviewCounts[0] &&
+        evidence.afterCheck?.exitCode === 0;
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return finishRow({
@@ -442,7 +503,7 @@ async function runOne(
     task.taskType !== "engineer" ||
     task.expect.outcome !== "delivered" ||
     (evidence.afterCheck !== null && evidence.afterCheck.exitCode === 0);
-  const passed = verdict.passed && redOk && afterOk;
+  const passed = verdict.passed && redOk && afterOk && revisionPassed;
   return finishRow({
     task,
     model,
@@ -459,6 +520,7 @@ async function runOne(
     evidence,
     detail: [
       `consult=${consultReason ?? "none"}`,
+      task.revision ? `revision=${revisionPassed ? "ok" : "不合格"}` : null,
       task.redRequired
         ? `red=${redOk ? "ok" : "基準で検査が通りました"}`
         : null,

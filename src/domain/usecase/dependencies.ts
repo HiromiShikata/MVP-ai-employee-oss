@@ -36,6 +36,7 @@ import type { ChatDependencies } from "./chatDependencies";
 import type { TaskRunnerDependencies } from "./taskRunnerUseCase";
 
 export type Dependencies = {
+  taskRevisionEnabled?: boolean;
   users: UserRepository;
   sessions: SessionRepository;
   userInvitations: UserInvitationRepository;

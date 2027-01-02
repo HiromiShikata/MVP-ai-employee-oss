@@ -10,5 +10,6 @@ export type TaskResultRevisionRequest = {
   body: string;
   requestedByUserId: string | null;
   resolvedTaskResultId: string | null;
+  round?: number | null;
   createdAt: string;
 };
