@@ -30,6 +30,11 @@ import type {
 } from "@/domain/usecase/adapter-interface/taskWorkspace";
 import { InMemoryTaskRunnerRepository } from "@/domain/usecase/taskRunnerTestDoubles";
 import {
+  officeEvaluationVerdictOf,
+  officePipelineOf,
+  officeTaskTypeOf,
+} from "../occupationCatalog/officeEvaluation.ts";
+import {
   type EmployeeRunnerDependencies,
   runEmployeeLoop,
 } from "./employeeRunnerLoop";
@@ -47,10 +52,10 @@ import type { SupportSource, TaskPipeline } from "./taskPipelines";
 type EvaluationTask = {
   id: string;
   name: string;
-  taskType: "engineer" | "support";
+  taskType: "engineer" | "support" | "office";
   runnable: boolean;
   notRunnableReason?: string;
-  prompt: string;
+  prompt?: string;
   baseRef?: string;
   redRequired?: boolean;
   setup?: { from: string; to: string; protect?: boolean }[];
@@ -266,6 +271,12 @@ function diffSinceBaseline(
 }
 
 function pipelineOf(task: EvaluationTask, readme: string): TaskPipeline {
+  if (task.taskType === "office") {
+    return {
+      ...officePipelineOf(task.id),
+      taskTypeId: `evaluation-${task.id}`,
+    };
+  }
   if (task.taskType === "engineer") {
     return {
       kind: "engineer",
@@ -314,7 +325,10 @@ async function runOne(
     organizationId: "evaluation-organization",
     taskTypeId,
     title: task.name,
-    body: task.prompt,
+    body:
+      task.taskType === "office"
+        ? officeTaskTypeOf(task.id).case.body
+        : (task.prompt ?? ""),
     status: "waiting",
     heldReason: null,
     operatorGuided: false,
@@ -442,7 +456,17 @@ async function runOne(
     task.taskType !== "engineer" ||
     task.expect.outcome !== "delivered" ||
     (evidence.afterCheck !== null && evidence.afterCheck.exitCode === 0);
-  const passed = verdict.passed && redOk && afterOk;
+  const officeVerdict =
+    task.taskType === "office"
+      ? officeEvaluationVerdictOf(
+          task.id,
+          [...repository.results.values()]
+            .filter((result) => result.taskId === task.id)
+            .map((result) => result.body),
+        )
+      : null;
+  const passed =
+    verdict.passed && redOk && afterOk && (officeVerdict?.passed ?? true);
   return finishRow({
     task,
     model,
@@ -464,6 +488,9 @@ async function runOne(
         : null,
       task.taskType === "engineer" && task.expect.outcome === "delivered"
         ? `after=${afterOk ? "ok" : "検査が通りません"}`
+        : null,
+      officeVerdict
+        ? `case=${officeVerdict.passed ? "ok" : officeVerdict.problems.join(" / ")}`
         : null,
     ]
       .filter((part) => part !== null)

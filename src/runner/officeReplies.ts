@@ -1,0 +1,95 @@
+export type OfficeDeliverableReply = {
+  deliverable: string;
+  findings: { subject: string; reason: string }[];
+};
+
+export type OfficeReviewReply = {
+  passed: boolean;
+  problems: string[];
+};
+
+export const OFFICE_DELIVERABLE_REPLY_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["deliverable", "findings"],
+  properties: {
+    deliverable: { type: "string" },
+    findings: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["subject", "reason"],
+        properties: {
+          subject: { type: "string" },
+          reason: { type: "string" },
+        },
+      },
+    },
+  },
+};
+
+export const OFFICE_REVIEW_REPLY_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["passed", "problems"],
+  properties: {
+    passed: { type: "boolean" },
+    problems: { type: "array", items: { type: "string" } },
+  },
+};
+
+function jsonObjectOf(text: string): unknown {
+  const trimmed = text.trim();
+  const fenced = /^```[a-zA-Z]*\n([\s\S]*?)\n```$/.exec(trimmed);
+  return JSON.parse(fenced?.[1] ?? trimmed);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function parseOfficeDeliverableReply(
+  text: string,
+): OfficeDeliverableReply {
+  const value = jsonObjectOf(text);
+  if (
+    !isRecord(value) ||
+    typeof value.deliverable !== "string" ||
+    value.deliverable.trim() === ""
+  ) {
+    throw new Error("成果の応答に deliverable がありません");
+  }
+  if (!Array.isArray(value.findings)) {
+    throw new Error("成果の応答に findings がありません");
+  }
+  const findings = value.findings.map((finding) => {
+    if (
+      !isRecord(finding) ||
+      typeof finding.subject !== "string" ||
+      typeof finding.reason !== "string"
+    ) {
+      throw new Error("findings の形が正しくありません");
+    }
+    return { subject: finding.subject, reason: finding.reason };
+  });
+  return { deliverable: value.deliverable, findings };
+}
+
+export function parseOfficeReviewReply(text: string): OfficeReviewReply {
+  const value = jsonObjectOf(text);
+  if (
+    !isRecord(value) ||
+    typeof value.passed !== "boolean" ||
+    !Array.isArray(value.problems)
+  ) {
+    throw new Error("検査の応答の形が正しくありません");
+  }
+  if (!value.problems.every((problem) => typeof problem === "string")) {
+    throw new Error("検査の応答の problems の形が正しくありません");
+  }
+  if (value.passed && value.problems.length > 0) {
+    throw new Error("passed が true なのに problems があります");
+  }
+  return { passed: value.passed, problems: value.problems as string[] };
+}

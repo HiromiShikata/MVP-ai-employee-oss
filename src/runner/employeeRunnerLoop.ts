@@ -38,6 +38,7 @@ import {
   REVIEW_REPLY_SCHEMA,
   SUPPORT_ANSWER_REPLY_SCHEMA,
 } from "./employeeReplySchemas";
+import { workOnOfficeTask } from "./officeTaskFlow";
 import type {
   RunnerGateway,
   RunnerReviewInput,
@@ -122,6 +123,25 @@ async function workOnTask(
   if (claimedTask.taskTypeId === null)
     throw new Error("仕事の種類がありません");
   const pipeline = pipelineOf(deps, claimedTask.taskTypeId);
+  if (pipeline.kind === "office") {
+    return workOnOfficeTask({
+      gateway: deps.gateway,
+      tenantId,
+      task: claimedTask,
+      pipeline,
+      ask: ({ purpose, prompt, schema, usages }) =>
+        callAi(
+          deps,
+          tenantId,
+          claimedTask,
+          purpose,
+          prompt,
+          null,
+          usages,
+          schema,
+        ),
+    });
+  }
   let pendingUsages: RunnerUsage[] = [];
   let steps = await deps.gateway.listSteps(tenantId, claimedTask.id);
   const resumed = steps.length > 0;
@@ -762,7 +782,7 @@ async function executeStep(input: {
         what: "検査",
       });
       reviews.push({ reviewer: "ai-review", ...aiReview });
-    } else {
+    } else if (pipeline.kind === "support") {
       const answer = parseSupportAnswerReply(worked[worked.length - 1] ?? "{}");
       reviews.push(citationReviewOf(answer, pipeline.sources));
     }

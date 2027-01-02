@@ -1,3 +1,4 @@
+import { employeeNameOfOccupation } from "../../occupationCatalog/catalogLookup";
 import { type Actor, actorRequirePermission } from "../entity/actor";
 import { DomainError } from "../entity/domainError";
 import type { Employee } from "../entity/employee";
@@ -67,13 +68,17 @@ export async function employeeHire(
   ).filter((entry) => entry.employee.occupationId === occupationId).length;
   const now = dependencies.now();
   const createdAt = now.toISOString();
+  const baseName = employeeNameOfOccupation(occupation.id, occupation.name);
   const records: EmployeeHireRecord[] = Array.from(
     { length: count },
     (_, index) => {
       const employee: Employee = {
         id: crypto.randomUUID(),
         tenantId,
-        name: `${occupation.name} ${existing + index + 1}`,
+        name:
+          existing + index === 0
+            ? baseName
+            : `${baseName} ${existing + index + 1}`,
         occupationId,
         photoKey: null,
         createdAt,
