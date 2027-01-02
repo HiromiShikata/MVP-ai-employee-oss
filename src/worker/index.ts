@@ -155,9 +155,13 @@ export function dependenciesOf(env: Env, origin: string): Dependencies {
     operatorOccupations: new D1OperatorOccupationRepository(env.DB),
     operatorCosts: new D1OperatorCostRepository(env.DB),
     taskRunner,
-    employeeRunnerWaker: env.EMPLOYEE_RUNNER
-      ? employeeRunnerWakerOf({ ...env, EMPLOYEE_RUNNER: env.EMPLOYEE_RUNNER })
-      : undefined,
+    employeeRunnerWaker:
+      env.EMPLOYEE_RUNNER_WAKE_ENABLED === "true" && env.EMPLOYEE_RUNNER
+        ? employeeRunnerWakerOf({
+            ...env,
+            EMPLOYEE_RUNNER: env.EMPLOYEE_RUNNER,
+          })
+        : undefined,
   };
   return {
     ...dependencies,

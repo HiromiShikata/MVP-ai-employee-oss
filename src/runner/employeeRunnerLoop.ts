@@ -336,6 +336,24 @@ async function workOnTask(
         });
         continue;
       }
+      if (pipeline.kind === "engineer" && workspace !== null) {
+        try {
+          await saveWorkspaceSnapshot(workspace);
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          await deps.gateway.finishTaskStepRun({
+            tenantId,
+            taskStepRunId: run.id,
+            outcome: "failed",
+            result: "",
+            error: message,
+            usages,
+          });
+          deps.log(`step ${step.id} failed: ${message}`);
+          continue;
+        }
+      }
       await deps.gateway.finishTaskStepRun({
         tenantId,
         taskStepRunId: run.id,
@@ -344,9 +362,6 @@ async function workOnTask(
         error: null,
         usages: execution.usages,
       });
-      if (pipeline.kind === "engineer" && workspace !== null) {
-        await saveWorkspaceSnapshot(workspace);
-      }
       if (step.kind === "deliver") {
         await workspace?.remove();
         return "delivered";
