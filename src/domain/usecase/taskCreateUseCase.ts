@@ -103,5 +103,6 @@ export async function taskCreate(
   });
   const result = { ...task };
   await taskQueueScheduleRefresh(dependencies, task);
+  await dependencies.employeeRunnerWaker?.wake(tenantId, entry.employee.id);
   return result;
 }

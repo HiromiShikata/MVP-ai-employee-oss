@@ -39,11 +39,17 @@ function missingPrice(name: string): never {
 export function employeeAiModelsFromEnvironment(
   env: Record<string, string | undefined>,
   prices: Record<string, EmployeeAiPrice>,
+  scriptedModel: EmployeeAiModel | null = null,
 ): Record<EmployeeAiModelName, EmployeeAiModel> {
   const models = Object.fromEntries(
     EMPLOYEE_AI_MODEL_NAMES.map((name) => [name, unconfiguredModel(name)]),
   ) as Record<EmployeeAiModelName, EmployeeAiModel>;
   const provider = selectEmployeeAiProvider(env);
+  if (provider === "scripted" && scriptedModel) {
+    for (const name of EMPLOYEE_AI_MODEL_NAMES) {
+      models[name] = scriptedModel;
+    }
+  }
   if (provider === "codex") {
     for (const name of ["gpt-6-luna", "gpt-6.1-terra"] as const) {
       models[name] = new CodexExecEmployeeAiModel({

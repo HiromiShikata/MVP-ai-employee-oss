@@ -193,6 +193,7 @@ export async function finishTaskStepRun(
     ...run,
     endedAt: deps.now().toISOString(),
     result: input.outcome,
+    outcome: input.outcome,
     output: input.result,
     error: input.error,
   };

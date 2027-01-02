@@ -33,9 +33,11 @@ import type { UserNotificationRepository } from "./adapter-interface/repository/
 import type { UserRepository } from "./adapter-interface/repository/userRepository";
 import type { TwoFactorSecretSealer } from "./adapter-interface/twoFactorSecretSealer";
 import type { ChatDependencies } from "./chatDependencies";
+import type { EmployeeRunnerWaker } from "./taskDependencies";
 import type { TaskRunnerDependencies } from "./taskRunnerUseCase";
 
 export type Dependencies = {
+  employeeRunnerWaker?: EmployeeRunnerWaker;
   users: UserRepository;
   sessions: SessionRepository;
   userInvitations: UserInvitationRepository;

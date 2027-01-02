@@ -38,6 +38,28 @@ AI employee chat can be configured with `EMPLOYEE_AI_PROVIDER`, `OPENAI_API_KEY`
 
 Chat is enabled only when `CHAT_ENABLED` is the string `true`. Any other value, or no value, disables it. `wrangler.jsonc` sets it to `false` at the top level and in each of the `staging` and `production` environments, because wrangler does not inherit vars into an environment. `wrangler.local.jsonc` sets it to `true` for local development. The Slack and AI secrets above are set per environment with `npx wrangler secret put <NAME> --env <staging|production>`, the same as `TWO_FACTOR_SECRET_KEY`.
 
+## Cloud AI employee runner
+
+Each AI employee runs in its own Durable Object (`EmployeeRunner`). Each task runs in its own Cloudflare Containers instance (`TaskContainer`), which is started with `enableInternet: false` and receives no environment variables, so a command the AI runs cannot reach the internet or read a key (https://developers.cloudflare.com/containers/platform-details/outbound-traffic/). The Worker's every-minute cron wakes each employee that still has unfinished work.
+
+Cloud deployment needs the Workers Paid plan, because Containers are billed under it (https://developers.cloudflare.com/containers/pricing/). Set these before release. Values are never stored in the repository.
+
+- Variable `EMPLOYEE_AI_PROVIDER`: `openai` or `anthropic`. The `scripted` and `codex` providers work only when `ENVIRONMENT` is `local`.
+- Variable `RUNNER_PRICES_JSON`: the public prices of the models used.
+- Variable `RUNNER_PIPELINES_JSON`: the work procedure of each task type.
+- Secret `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, matching `EMPLOYEE_AI_PROVIDER`, with `wrangler secret put`.
+
+Local check of the runner, with `wrangler dev` and the local Docker container:
+
+```sh
+npm run db:migrate:local
+npm run build
+SEED_PASSWORD='<8 characters or more>' SEED_OWNER_EMAIL='<Owner email address>' SEED_SUPER_ADMIN_EMAIL='<SuperAdmin email address>' npm run seed:local
+SEED_PASSWORD='<the same password>' node scripts/employeeRunnerLocalCheck.ts <resume|one-task-at-a-time|flag-off>
+```
+
+Each scenario starts its own `wrangler dev` server, so they can run in parallel. The `resume` scenario sends work to two employees, stops the server while both are inside a step, restarts it, and confirms that each task continues after a finished step, that one employee never runs two tasks at once, that the next task starts within one minute, and that the two employees' work overlapped. The `one-task-at-a-time` scenario gives one employee two tasks without a stop and confirms the one-at-a-time and one-minute rules. The `flag-off` scenario, with `EMPLOYEE_RUNNER_WAKE_ENABLED` set to `false`, creates a task and confirms that no step of it runs. The check does not test network isolation or keys in the task container; `enableInternet: false` is set in code. The scenarios use the `scripted` provider, which calls no paid API.
+
 ## Screens
 
 | Screen | URL | Required scope | Status |

@@ -26,6 +26,7 @@ import {
 import {
   type EmployeeRunnerDependencies,
   runEmployeeLoop,
+  WORKSPACE_FILES_SNAPSHOT_COMMAND,
   WORKSPACE_SNAPSHOT_COMMAND,
 } from "./employeeRunnerLoop";
 import { InProcessRunnerGateway } from "./inProcessRunnerGateway";
@@ -163,6 +164,12 @@ function buildWorld(
               output: "check output",
             },
       remove: async () => undefined,
+      readFile: async () => {
+        throw new Error("not used by this test");
+      },
+      writeFile: async () => {
+        throw new Error("not used by this test");
+      },
       readBaselineSnapshot: async () => null,
       saveBaselineSnapshot: async () => undefined,
     };
@@ -596,6 +603,10 @@ describe("runEmployeeLoop", () => {
           };
         },
         remove: async () => undefined,
+        readFile: async (relativePath: string) =>
+          readFileSync(join(directory, relativePath), "utf8"),
+        writeFile: async (relativePath: string, content: string) =>
+          writeFileSync(join(directory, relativePath), content),
         readBaselineSnapshot: async () => null,
         saveBaselineSnapshot: async () => undefined,
       };
@@ -765,8 +776,10 @@ class RecordingWorkspaceFactory implements TaskWorkspaceFactory {
   public readonly createdFor: string[] = [];
   public readonly openedFor: string[] = [];
   public readonly removedFor: string[] = [];
+  public readonly restoredFiles: { path: string; content: string }[] = [];
   public readonly openReturnsNull: boolean;
   public readonly savedBaselineSnapshot: string | null;
+  public readonly savedWorkspaceSnapshot: string | null;
   public readonly currentSnapshot: string | null;
   private workspace: TaskWorkspace | null = null;
 
@@ -774,11 +787,14 @@ class RecordingWorkspaceFactory implements TaskWorkspaceFactory {
     options: {
       openReturnsNull?: boolean;
       savedBaselineSnapshot?: string | null;
+      savedWorkspaceSnapshot?: string | null;
       currentSnapshot?: string | null;
     } = {},
   ) {
     this.openReturnsNull = options.openReturnsNull ?? false;
     this.savedBaselineSnapshot = options.savedBaselineSnapshot ?? "snapshot-0";
+    this.savedWorkspaceSnapshot =
+      options.savedWorkspaceSnapshot ?? JSON.stringify({ files: [] });
     this.currentSnapshot = options.currentSnapshot ?? null;
   }
 
@@ -809,18 +825,166 @@ class RecordingWorkspaceFactory implements TaskWorkspaceFactory {
             output: this.currentSnapshot ?? `snapshot-${snapshots}`,
           };
         }
+        if (sameCommand(argv, WORKSPACE_FILES_SNAPSHOT_COMMAND)) {
+          return {
+            exitCode: 0,
+            output: JSON.stringify({ files: [] }),
+          };
+        }
         return { exitCode: 0, output: "check output" };
       },
       remove: async () => {
         this.removedFor.push(taskId);
       },
+      readFile: async () => {
+        throw new Error("not used by this test");
+      },
+      writeFile: async (path, content) => {
+        this.restoredFiles.push({ path, content });
+      },
       readBaselineSnapshot: async () => this.savedBaselineSnapshot,
       saveBaselineSnapshot: async () => undefined,
+      readWorkspaceSnapshot: async () => this.savedWorkspaceSnapshot,
+      saveWorkspaceSnapshot: async () => undefined,
     };
   }
 }
 
+class MethodSnapshotWorkspaceFactory implements TaskWorkspaceFactory {
+  public readonly savedSnapshots: string[] = [];
+  private readonly inner: RecordingWorkspaceFactory;
+  private readonly saveWorkspaceSnapshotError: Error | null;
+
+  public constructor(
+    inner: RecordingWorkspaceFactory,
+    saveWorkspaceSnapshotError: Error | null = null,
+  ) {
+    this.inner = inner;
+    this.saveWorkspaceSnapshotError = saveWorkspaceSnapshotError;
+  }
+
+  public async create(taskId: string): Promise<TaskWorkspace> {
+    return new MethodSnapshotWorkspace(
+      await this.inner.create(taskId),
+      this.savedSnapshots,
+      this.saveWorkspaceSnapshotError,
+    );
+  }
+
+  public async open(taskId: string): Promise<TaskWorkspace | null> {
+    const workspace = await this.inner.open(taskId);
+    return workspace === null
+      ? null
+      : new MethodSnapshotWorkspace(
+          workspace,
+          this.savedSnapshots,
+          this.saveWorkspaceSnapshotError,
+        );
+  }
+}
+
+class MethodSnapshotWorkspace implements TaskWorkspace {
+  public readonly directory: string;
+  private readonly inner: TaskWorkspace;
+  private readonly savedSnapshots: string[];
+  private readonly saveWorkspaceSnapshotError: Error | null;
+
+  public constructor(
+    inner: TaskWorkspace,
+    savedSnapshots: string[],
+    saveWorkspaceSnapshotError: Error | null,
+  ) {
+    this.directory = inner.directory;
+    this.inner = inner;
+    this.savedSnapshots = savedSnapshots;
+    this.saveWorkspaceSnapshotError = saveWorkspaceSnapshotError;
+  }
+
+  public run(argv: readonly string[]) {
+    return this.inner.run(argv);
+  }
+
+  public readFile(relativePath: string) {
+    return this.inner.readFile(relativePath);
+  }
+
+  public writeFile(relativePath: string, content: string) {
+    return this.inner.writeFile(relativePath, content);
+  }
+
+  public remove() {
+    return this.inner.remove();
+  }
+
+  public readBaselineSnapshot() {
+    return this.inner.readBaselineSnapshot();
+  }
+
+  public saveBaselineSnapshot(snapshot: string) {
+    return this.inner.saveBaselineSnapshot(snapshot);
+  }
+
+  public readWorkspaceSnapshot() {
+    return this.inner.readWorkspaceSnapshot?.() ?? Promise.resolve(null);
+  }
+
+  public saveWorkspaceSnapshot(snapshot: string): Promise<void> {
+    if (this.saveWorkspaceSnapshotError !== null) {
+      return Promise.reject(this.saveWorkspaceSnapshotError);
+    }
+    this.savedSnapshots.push(snapshot);
+    return Promise.resolve();
+  }
+}
+
 describe("runEmployeeLoop engineer workspace", () => {
+  it("saves the work snapshot through a workspace whose methods rely on their own instance", async () => {
+    const world = buildWorld(["task-1"], {});
+    const workspaces = new RecordingWorkspaceFactory();
+    const methodWorkspaces = new MethodSnapshotWorkspaceFactory(workspaces);
+
+    const outcome = await runEmployeeLoop(
+      { ...world.dependencies, workspaces: methodWorkspaces },
+      { tenantId, employeeId },
+    );
+
+    expect(outcome.delivered).toEqual(["task-1"]);
+    expect(methodWorkspaces.savedSnapshots.length).toBeGreaterThan(0);
+  });
+
+  it("keeps the workspace and consults the operator after repeated snapshot save failures", async () => {
+    const world = buildWorld(["task-1"], {});
+    const workspaces = new RecordingWorkspaceFactory({
+      savedWorkspaceSnapshot: "durable-snapshot",
+    });
+    const methodWorkspaces = new MethodSnapshotWorkspaceFactory(
+      workspaces,
+      new Error("snapshot exceeds 128 KB"),
+    );
+
+    const outcome = await runEmployeeLoop(
+      { ...world.dependencies, workspaces: methodWorkspaces },
+      { tenantId, employeeId },
+    );
+
+    expect(outcome).toEqual({ delivered: [], held: ["task-1"] });
+    expect(workspaces.removedFor).toEqual([]);
+    expect(workspaces.savedWorkspaceSnapshot).toBe("durable-snapshot");
+    expect(await workspaces.open("task-1")).not.toBeNull();
+    expect(world.repository.consultations.map((item) => item.reason)).toEqual([
+      "repeatedStepFailure",
+    ]);
+    const workStep = [...world.repository.steps.values()].find(
+      (step) => step.taskId === "task-1" && step.kind === "work",
+    );
+    const failedRuns = await world.repository.listStepRuns(
+      tenantId,
+      workStep?.id ?? "",
+    );
+    expect(failedRuns).toHaveLength(3);
+    expect(failedRuns.every((run) => run.outcome === "failed")).toBe(true);
+  });
+
   it("creates the workspace once for a first-time engineer task", async () => {
     const world = buildWorld(["task-1"], {});
     const workspaces = new RecordingWorkspaceFactory();
@@ -885,7 +1049,7 @@ describe("runEmployeeLoop engineer workspace", () => {
     expect(workspaces.createdFor).toEqual([]);
   });
 
-  it("restarts every completed work step when the workspace is lost before checks pass", async () => {
+  it("does not rerun a completed work step when the workspace is lost before checks pass", async () => {
     const world = buildWorld(["task-1"], {});
     const claimed = await claimNextTask(
       {
@@ -942,6 +1106,9 @@ describe("runEmployeeLoop engineer workspace", () => {
     );
     const workspaces = new RecordingWorkspaceFactory({
       openReturnsNull: true,
+      savedWorkspaceSnapshot: JSON.stringify({
+        files: [{ path: "result.txt", content: "completed" }],
+      }),
     });
 
     const outcome = await runEmployeeLoop(
@@ -950,10 +1117,13 @@ describe("runEmployeeLoop engineer workspace", () => {
     );
 
     expect(outcome).toEqual({ delivered: ["task-1"], held: [] });
-    expect(world.calls.map((call) => call.purpose)).toEqual(["work", "review"]);
+    expect(world.calls.map((call) => call.purpose)).toEqual(["review"]);
     expect(world.calls.filter((call) => call.purpose === "work")).toHaveLength(
-      1,
+      0,
     );
+    expect(workspaces.restoredFiles).toEqual([
+      { path: "result.txt", content: "completed" },
+    ]);
   });
 
   it("delivers from the stored check result when the workspace is lost after checks pass", async () => {
@@ -1230,6 +1400,12 @@ describe("runEmployeeLoop engineer workspace", () => {
       },
       remove: async () => {
         removedFor.push(taskId);
+      },
+      readFile: async () => {
+        throw new Error("not used by this test");
+      },
+      writeFile: async () => {
+        throw new Error("not used by this test");
       },
       readBaselineSnapshot: async () => null,
       saveBaselineSnapshot: async () => undefined,

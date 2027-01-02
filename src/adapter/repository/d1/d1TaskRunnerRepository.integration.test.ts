@@ -161,6 +161,18 @@ describe("D1 task runner repository", { timeout: 60000 }, () => {
     ).toEqual(["task-second"]);
   });
 
+  it("lists each employee once while it has a waiting task, and no employee after every task is delivered", async () => {
+    expect(await repository.listEmployeesWithUnfinishedWork()).toEqual([
+      { tenantId, employeeId },
+    ]);
+    await harness.env.DB.prepare(
+      "UPDATE tasks SET status = 'delivered' WHERE tenant_id = ?",
+    )
+      .bind(tenantId)
+      .run();
+    expect(await repository.listEmployeesWithUnfinishedWork()).toEqual([]);
+  });
+
   it("stores an operator consultation, records the answer, and keeps a customer question with its options", async () => {
     await repository.insertOperatorConsultation(
       {

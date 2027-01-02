@@ -1,3 +1,9 @@
+import type { EmployeeRunner } from "../adapter/cloudflare/employeeRunner";
+import {
+  employeeRunnerWakerOf,
+  runEmployeeRunnerSweep,
+} from "../adapter/cloudflare/runnerRuntime";
+import type { TaskContainer } from "../adapter/cloudflare/taskContainer";
 import { AiModelEmployeeChatReplyWriter } from "../adapter/employee-chat/aiModelEmployeeChatReplyWriter";
 import { UnavailableEmployeeChatReplyWriter } from "../adapter/employee-chat/unavailableEmployeeChatReplyWriter";
 import { responseError, responseJson } from "../adapter/endpoint/rest/response";
@@ -9,9 +15,7 @@ import {
 } from "../adapter/error-report/reportUnhandledError";
 import { WebCryptoExternalServiceTokenSealer } from "../adapter/external-service/externalServiceTokenSealer";
 import { SlackExternalServiceClient } from "../adapter/external-service/slack/slackClient";
-import { AwsSesMailer } from "../adapter/mail/awsSesMailer";
-import { ConsoleMailer } from "../adapter/mail/consoleMailer";
-import { UnavailableMailer } from "../adapter/mail/unavailableMailer";
+import { mailerOf } from "../adapter/mail/mailerOf";
 import { D1AuditLogRepository } from "../adapter/repository/d1/d1AuditLogRepository";
 import { D1ChatIdentityPromptRepository } from "../adapter/repository/d1/d1ChatIdentityPromptRepository";
 import { D1CustomerConsultationInboxRepository } from "../adapter/repository/d1/d1CustomerConsultationInboxRepository";
@@ -54,7 +58,6 @@ import { D1UserNotificationRepository } from "../adapter/repository/d1/d1UserNot
 import { D1UserRepository } from "../adapter/repository/d1/d1UserRepository";
 import { WebCryptoTwoFactorSecretSealer } from "../adapter/twoFactorSecretSealer";
 import { DomainError } from "../domain/entity/domainError";
-import type { Mailer } from "../domain/usecase/adapter-interface/mailer";
 import type { ChatDependencies } from "../domain/usecase/chatDependencies";
 import type { Dependencies } from "../domain/usecase/dependencies";
 import { employeeChatBackfill } from "../domain/usecase/employeeChatBackfillUseCase";
@@ -67,6 +70,8 @@ export interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
   FILES: R2Bucket;
+  EMPLOYEE_RUNNER?: DurableObjectNamespace<EmployeeRunner>;
+  TASK_CONTAINER?: DurableObjectNamespace<TaskContainer>;
   ENVIRONMENT?: string;
   AWS_SES_REGION?: string;
   AWS_ACCESS_KEY_ID?: string;
@@ -75,6 +80,7 @@ export interface Env {
   OPERATOR_EMAIL?: string;
   TWO_FACTOR_SECRET_KEY?: string;
   RUNNER_TOKEN?: string;
+  EMPLOYEE_RUNNER_WAKE_ENABLED?: string;
   EXTERNAL_SERVICE_TOKEN_KEY?: string;
   SLACK_CLIENT_ID?: string;
   SLACK_CLIENT_SECRET?: string;
@@ -88,28 +94,6 @@ export interface Env {
   ANTHROPIC_BASE_URL?: string;
   EMPLOYEE_AI_PRICES?: string;
   CHAT_ENABLED?: string;
-}
-
-function mailerOf(
-  env: Env,
-): Mailer &
-  import("../domain/usecase/adapter-interface/operatorNoticeMailer").OperatorNoticeMailer {
-  if (
-    env.AWS_SES_REGION &&
-    env.AWS_ACCESS_KEY_ID &&
-    env.AWS_SECRET_ACCESS_KEY &&
-    env.MAIL_FROM
-  ) {
-    return new AwsSesMailer(
-      env.AWS_SES_REGION,
-      env.AWS_ACCESS_KEY_ID,
-      env.AWS_SECRET_ACCESS_KEY,
-      env.MAIL_FROM,
-    );
-  }
-  return env.ENVIRONMENT === "local"
-    ? new ConsoleMailer()
-    : new UnavailableMailer();
 }
 
 export function dependenciesOf(env: Env, origin: string): Dependencies {
@@ -171,6 +155,13 @@ export function dependenciesOf(env: Env, origin: string): Dependencies {
     operatorOccupations: new D1OperatorOccupationRepository(env.DB),
     operatorCosts: new D1OperatorCostRepository(env.DB),
     taskRunner,
+    employeeRunnerWaker:
+      env.EMPLOYEE_RUNNER_WAKE_ENABLED === "true" && env.EMPLOYEE_RUNNER
+        ? employeeRunnerWakerOf({
+            ...env,
+            EMPLOYEE_RUNNER: env.EMPLOYEE_RUNNER,
+          })
+        : undefined,
   };
   return {
     ...dependencies,
@@ -212,6 +203,7 @@ function chatDependenciesOf(env: Env): Omit<ChatDependencies, "taskStarter"> {
 }
 
 const RETIRED_EMPLOYEE_WORK_DELETE_CRON = "0 15 * * *";
+export const EMPLOYEE_RUNNER_SWEEP_CRON = "* * * * *";
 const OPERATOR_CONSULTATION_REPLY_CRON = "* * * * *";
 
 async function answerOperatorConsultations(env: Env): Promise<void> {
@@ -373,10 +365,27 @@ export default {
     return handleRequest(request, env, executionContext);
   },
   async scheduled(controller: ScheduledController, env: Env): Promise<void> {
+    if (controller.cron === EMPLOYEE_RUNNER_SWEEP_CRON) {
+      if (
+        env.EMPLOYEE_RUNNER !== undefined &&
+        env.EMPLOYEE_RUNNER_WAKE_ENABLED === "true"
+      ) {
+        await runEmployeeRunnerSweep({
+          ...env,
+          EMPLOYEE_RUNNER: env.EMPLOYEE_RUNNER,
+        });
+      }
+    }
     if (controller.cron === OPERATOR_CONSULTATION_REPLY_CRON) {
-      if (!chatEnabledOf(env)) return;
-      await backfillEmployeeChats(env);
-      await answerOperatorConsultations(env);
+      if (chatEnabledOf(env)) {
+        await backfillEmployeeChats(env);
+        await answerOperatorConsultations(env);
+      }
+    }
+    if (
+      controller.cron === EMPLOYEE_RUNNER_SWEEP_CRON ||
+      controller.cron === OPERATOR_CONSULTATION_REPLY_CRON
+    ) {
       return;
     }
     if (controller.cron === RETIRED_EMPLOYEE_WORK_DELETE_CRON) {

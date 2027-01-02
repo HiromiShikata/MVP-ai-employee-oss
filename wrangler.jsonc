@@ -1,11 +1,13 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "mvp-ai-employee",
-  "main": "src/worker/index.ts",
+  "main": "src/worker/workerEntry.ts",
   "compatibility_date": "2026-12-01",
+  "tsconfig": "./tsconfig.worker.json",
   "vars": {
     "APP_ORIGIN": "https://demo-ai-employee.example.test",
-    "CHAT_ENABLED": "false"
+    "CHAT_ENABLED": "false",
+    "EMPLOYEE_RUNNER_WAKE_ENABLED": "false"
   },
   "assets": {
     "directory": "./dist/web",
@@ -28,14 +30,43 @@
   "triggers": {
     "crons": ["0 0 * * *", "0 15 * * *", "* * * * *"]
   },
+  "containers": [
+    {
+      "name": "task-container",
+      "class_name": "TaskContainer",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "base": {
+          "dockerfile": "container/Dockerfile",
+          "build_context": "."
+        }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "EMPLOYEE_RUNNER", "class_name": "EmployeeRunner" },
+      { "name": "TASK_CONTAINER", "class_name": "TaskContainer" }
+    ]
+  },
+  "exports": {
+    "EmployeeRunner": { "type": "durable-object", "storage": "sqlite" },
+    "TaskContainer": {
+      "type": "durable-object",
+      "storage": "sqlite",
+      "container": "task-container"
+    }
+  },
   "env": {
     "staging": {
       "name": "mvp-ai-employee-staging",
-      "main": "src/worker/index.ts",
+      "main": "src/worker/workerEntry.ts",
       "compatibility_date": "2026-12-01",
+      "tsconfig": "./tsconfig.worker.json",
       "vars": {
         "APP_ORIGIN": "NOT_PROVISIONED",
-        "CHAT_ENABLED": "false"
+        "CHAT_ENABLED": "false",
+        "EMPLOYEE_RUNNER_WAKE_ENABLED": "false"
       },
       "assets": {
         "directory": "./dist/web",
@@ -57,15 +88,44 @@
       ],
       "triggers": {
         "crons": ["0 0 * * *", "0 15 * * *", "* * * * *"]
+      },
+      "containers": [
+        {
+          "name": "task-container",
+          "class_name": "TaskContainer",
+          "scheduling_policy": "durable_object",
+          "images": {
+            "base": {
+              "dockerfile": "container/Dockerfile",
+              "build_context": "."
+            }
+          }
+        }
+      ],
+      "durable_objects": {
+        "bindings": [
+          { "name": "EMPLOYEE_RUNNER", "class_name": "EmployeeRunner" },
+          { "name": "TASK_CONTAINER", "class_name": "TaskContainer" }
+        ]
+      },
+      "exports": {
+        "EmployeeRunner": { "type": "durable-object", "storage": "sqlite" },
+        "TaskContainer": {
+          "type": "durable-object",
+          "storage": "sqlite",
+          "container": "task-container"
+        }
       }
     },
     "production": {
       "name": "mvp-ai-employee-production",
-      "main": "src/worker/index.ts",
+      "main": "src/worker/workerEntry.ts",
       "compatibility_date": "2026-12-01",
+      "tsconfig": "./tsconfig.worker.json",
       "vars": {
         "APP_ORIGIN": "NOT_PROVISIONED",
-        "CHAT_ENABLED": "false"
+        "CHAT_ENABLED": "false",
+        "EMPLOYEE_RUNNER_WAKE_ENABLED": "false"
       },
       "assets": {
         "directory": "./dist/web",
@@ -87,6 +147,33 @@
       ],
       "triggers": {
         "crons": ["0 0 * * *", "0 15 * * *", "* * * * *"]
+      },
+      "containers": [
+        {
+          "name": "task-container",
+          "class_name": "TaskContainer",
+          "scheduling_policy": "durable_object",
+          "images": {
+            "base": {
+              "dockerfile": "container/Dockerfile",
+              "build_context": "."
+            }
+          }
+        }
+      ],
+      "durable_objects": {
+        "bindings": [
+          { "name": "EMPLOYEE_RUNNER", "class_name": "EmployeeRunner" },
+          { "name": "TASK_CONTAINER", "class_name": "TaskContainer" }
+        ]
+      },
+      "exports": {
+        "EmployeeRunner": { "type": "durable-object", "storage": "sqlite" },
+        "TaskContainer": {
+          "type": "durable-object",
+          "storage": "sqlite",
+          "container": "task-container"
+        }
       }
     }
   }

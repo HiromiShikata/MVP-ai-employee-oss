@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   type DeployStep,
+  missingRunnerBindings,
   parseJsonc,
   planDeploy,
   runDeploySteps,
@@ -40,6 +41,24 @@ describe("parseJsonc", () => {
   });
 });
 
+const runnerBindings = {
+  durable_objects: {
+    bindings: [
+      { name: "EMPLOYEE_RUNNER", class_name: "EmployeeRunner" },
+      { name: "TASK_CONTAINER", class_name: "TaskContainer" },
+    ],
+  },
+  containers: [{ name: "task-container", class_name: "TaskContainer" }],
+  exports: {
+    EmployeeRunner: { type: "durable-object", storage: "sqlite" },
+    TaskContainer: {
+      type: "durable-object",
+      storage: "sqlite",
+      container: "task-container",
+    },
+  },
+};
+
 const provisionedConfig = {
   env: {
     staging: {
@@ -48,6 +67,7 @@ const provisionedConfig = {
         { binding: "DB", database_name: "test-db", database_id: "0000" },
       ],
       vars: { APP_ORIGIN: "https://staging.example.test" },
+      ...runnerBindings,
     },
     production: {
       name: "test-production",
@@ -55,6 +75,7 @@ const provisionedConfig = {
         { binding: "DB", database_name: "test-db-prod", database_id: "1111" },
       ],
       vars: { APP_ORIGIN: "https://production.example.test" },
+      ...runnerBindings,
     },
   },
 };
@@ -141,6 +162,30 @@ describe("planDeploy refusals", () => {
       expect(plan.reason).toContain(
         "$.env.staging.d1_databases[0].database_id",
       );
+    }
+  });
+
+  it("refuses when the employee runner bindings are missing, and names them", () => {
+    const plan = planDeploy({
+      environmentValue: "staging",
+      config: {
+        env: {
+          staging: {
+            name: "test-staging",
+            d1_databases: [
+              { binding: "DB", database_name: "test-db", database_id: "0000" },
+            ],
+            vars: { APP_ORIGIN: "https://staging.example.test" },
+          },
+        },
+      },
+      env: secrets,
+    });
+    expect(plan.ok).toBe(false);
+    if (!plan.ok) {
+      expect(plan.reason).toContain("durable_objects.bindings EMPLOYEE_RUNNER");
+      expect(plan.reason).toContain("exports.TaskContainer");
+      expect(plan.reason).toContain("containers TaskContainer");
     }
   });
 
@@ -261,5 +306,20 @@ describe("runDeploySteps", () => {
     );
     expect(code).toBe(0);
     expect(called).toEqual(["build", "migrate", "deploy"]);
+  });
+});
+
+describe("missingRunnerBindings", () => {
+  it("reports nothing when the block declares both runner classes", () => {
+    expect(missingRunnerBindings(runnerBindings)).toEqual([]);
+  });
+
+  it("declares the runner bindings in both of the repository's environments", () => {
+    const config = readRepositoryWranglerConfig() as {
+      env: Record<string, Record<string, unknown>>;
+    };
+    for (const environment of ["staging", "production"]) {
+      expect(missingRunnerBindings(config.env[environment] ?? {})).toEqual([]);
+    }
   });
 });
