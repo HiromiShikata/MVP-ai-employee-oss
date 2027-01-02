@@ -73,7 +73,58 @@ export function parseOfficeDeliverableReply(
     }
     return { subject: finding.subject, reason: finding.reason };
   });
-  return { deliverable: value.deliverable, findings };
+  return {
+    deliverable: fullwidthPipeTablesToMarkdown(value.deliverable),
+    findings,
+  };
+}
+
+const FULLWIDTH_PIPE = "｜";
+
+// Converts runs of lines that separate cells with the full-width vertical bar
+// (｜) into half-width Markdown tables. A run is two or more consecutive lines
+// that contain the bar and have the same number of bars. Other text is kept.
+export function fullwidthPipeTablesToMarkdown(text: string): string {
+  const lines = text.split("\n");
+  const output: string[] = [];
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index] ?? "";
+    const columns = countOf(line, FULLWIDTH_PIPE);
+    if (columns === 0) {
+      output.push(line);
+      index += 1;
+      continue;
+    }
+    let end = index;
+    while (
+      end + 1 < lines.length &&
+      countOf(lines[end + 1] ?? "", FULLWIDTH_PIPE) === columns
+    ) {
+      end += 1;
+    }
+    if (end === index) {
+      output.push(line);
+      index += 1;
+      continue;
+    }
+    const cellCount = columns + 1;
+    for (let row = index; row <= end; row += 1) {
+      const cells = (lines[row] ?? "")
+        .split(FULLWIDTH_PIPE)
+        .map((cell) => cell.trim());
+      output.push(`| ${cells.join(" | ")} |`);
+      if (row === index) {
+        output.push(`| ${Array(cellCount).fill("---").join(" | ")} |`);
+      }
+    }
+    index = end + 1;
+  }
+  return output.join("\n");
+}
+
+function countOf(text: string, character: string): number {
+  return text.split(character).length - 1;
 }
 
 export function parseOfficeReviewReply(text: string): OfficeReviewReply {

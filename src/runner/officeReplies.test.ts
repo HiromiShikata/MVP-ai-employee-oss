@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  fullwidthPipeTablesToMarkdown,
   officeResultDocumentOf,
   parseOfficeDeliverableReply,
   parseOfficeResultDocument,
@@ -76,5 +77,31 @@ describe("office result document", () => {
     expect(() => parseOfficeResultDocument('{"deliverable":"x"}')).toThrow(
       "「人が確かめること」の一覧がありません",
     );
+  });
+  it("turns full-width bar tables into half-width Markdown tables", () => {
+    const text = [
+      "日付｜相手先｜資料番号｜税込金額｜支払期限｜科目・税の確認事項",
+      "2026-04-03｜青葉文具店｜R-041｜1320｜｜科目・税の判断は未記載",
+      "｜青葉工房｜R-043｜880｜｜科目・税の判断は未記載",
+    ].join("\n");
+    expect(fullwidthPipeTablesToMarkdown(text)).toBe(
+      [
+        "| 日付 | 相手先 | 資料番号 | 税込金額 | 支払期限 | 科目・税の確認事項 |",
+        "| --- | --- | --- | --- | --- | --- |",
+        "| 2026-04-03 | 青葉文具店 | R-041 | 1320 |  | 科目・税の判断は未記載 |",
+        "|  | 青葉工房 | R-043 | 880 |  | 科目・税の判断は未記載 |",
+      ].join("\n"),
+    );
+  });
+
+  it("keeps text and half-width tables unchanged", () => {
+    const text = [
+      "見出し",
+      "| 日付 | 金額 |",
+      "| --- | --- |",
+      "| 2026-04-03 | 1320 |",
+      "単独の行｜は表にしない",
+    ].join("\n");
+    expect(fullwidthPipeTablesToMarkdown(text)).toBe(text);
   });
 });
