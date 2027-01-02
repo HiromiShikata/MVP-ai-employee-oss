@@ -4,6 +4,7 @@ import { actorOf, chatTestWorld } from "./chatTestDoubles";
 import {
   employeeChatGet,
   employeeChatScreenMessageSend,
+  employeeChatSummaryList,
 } from "./employeeChatUseCase";
 
 const MEMBER = actorOf({
@@ -177,5 +178,25 @@ describe("employee chat from the screen", () => {
     expect(view.chat.externalChannelId).toBe("C1");
     expect(view.messages.map((row) => row.body)).toEqual(["質問です", "はい"]);
     expect(view.account?.status).toBe("connected");
+  });
+
+  it("gives the chat list the speaker of its last message: no user for the AI employee's reply", async () => {
+    const world = chatTestWorld({ reply: { kind: "question", reply: "はい" } });
+    seedConnected(world);
+    await employeeChatScreenMessageSend(world.dependencies, MEMBER, {
+      chatId: "chat-1",
+      body: "質問です",
+    });
+    const list = await employeeChatSummaryList(
+      world.dependencies,
+      VIEWER,
+      null,
+    );
+    expect(list.items[0]?.lastMessage).toEqual({
+      body: "はい",
+      createdAt: expect.any(String),
+      senderKind: "employee",
+      senderUserId: null,
+    });
   });
 });
