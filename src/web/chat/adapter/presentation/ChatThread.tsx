@@ -3,6 +3,8 @@ import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
+import { EmployeePortrait } from "../../../employee/adapter/presentation/EmployeeFigure";
+import { occupationFigureOf } from "../../../employee/domain/occupationFigure";
 import { FormStatus } from "../../../shared/adapter/presentation/FormStatus";
 import type { FormFailure } from "../../../shared/domain/types";
 import type { ChatThreadMessage } from "../../domain/chatThread";
@@ -10,6 +12,8 @@ import type { ChatThreadMessage } from "../../domain/chatThread";
 export function ChatThread({
   title,
   messages,
+  employeeName,
+  employeeOccupationName,
   channelLabel,
   pending,
   failure,
@@ -17,6 +21,8 @@ export function ChatThread({
 }: {
   title: string;
   messages: ChatThreadMessage[];
+  employeeName: string;
+  employeeOccupationName: string;
   channelLabel: string | null;
   pending: boolean;
   failure: FormFailure | null;
@@ -49,14 +55,24 @@ export function ChatThread({
             key={message.id}
             className={`flex min-w-0 flex-col gap-1 ${message.speaker === "you" ? "items-end" : "items-start"}`}
           >
-            <div
-              className={`max-w-full break-words whitespace-pre-wrap rounded-lg px-4 py-3 text-sm ${message.speaker === "you" ? "ml-[12%] bg-chat-user-bubble" : "bg-chat-employee-bubble"}`}
-            >
-              <p className="font-semibold">
-                <span>{message.speakerName}</span> ・ {message.sourceLabel} ・{" "}
-                {message.createdAt}
-              </p>
-              <p>{message.body}</p>
+            <div className="flex min-w-0 max-w-full items-start gap-2">
+              {message.speaker === "employee" ? (
+                <EmployeePortrait
+                  name={employeeName}
+                  figure={occupationFigureOf(employeeOccupationName)}
+                  photoUrl={message.speakerPhotoUrl}
+                  className="h-12 w-9"
+                />
+              ) : null}
+              <div
+                className={`min-w-0 max-w-full break-words whitespace-pre-wrap rounded-lg px-4 py-3 text-sm ${message.speaker === "you" ? "ml-[12%] bg-chat-user-bubble" : "bg-chat-employee-bubble"}`}
+              >
+                <p className="font-semibold">
+                  <span>{message.speakerName}</span> ・ {message.sourceLabel} ・{" "}
+                  {message.createdAt}
+                </p>
+                <p>{message.body}</p>
+              </div>
             </div>
             {message.taskHref ? (
               <a href={message.taskHref} className="text-sm underline">

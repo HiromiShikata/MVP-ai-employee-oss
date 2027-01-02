@@ -336,8 +336,8 @@ describe("ChatPage", () => {
       );
       expect(row).toBeTruthy();
       expect(
-        within(row as HTMLElement).getByText(item.employeeName),
-      ).toBeTruthy();
+        within(row as HTMLElement).getAllByText(item.employeeName).length,
+      ).toBeGreaterThan(0);
       expect(within(row as HTMLElement).getByText(item.title)).toBeTruthy();
       expect(
         within(row as HTMLElement).getByText(item.lastMessage.body),

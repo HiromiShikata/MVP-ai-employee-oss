@@ -15,7 +15,7 @@ const meta = {
         lastMessage: {
           body: "星川工房株式会社の仕事を確認しました",
           createdAt: "2026-12-30T00:00:00.000Z",
-          senderKind: "employee",
+          speakerName: "AI社員A",
         },
       },
     ],

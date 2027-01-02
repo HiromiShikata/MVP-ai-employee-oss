@@ -15,6 +15,7 @@ import { ChatThread } from "./adapter/presentation/ChatThread";
 import { SlackConnectButton } from "./adapter/presentation/SlackConnectButton";
 import {
   type ChatMessageView,
+  chatListLastMessageOf,
   chatThreadMessagesOf,
 } from "./domain/chatThread";
 
@@ -48,7 +49,7 @@ function useChatConversation(chatId: string, actor: Actor) {
         messages: data.messages,
         actorId: actor.id,
         actorName: actor.name,
-        employeeName: data.account?.displayName || data.employee.name,
+        employee: data.employee,
       })
     : [];
   return { view, send, data, messages };
@@ -111,6 +112,8 @@ function ChatConversationBody({
       <ChatThread
         title={data.chat.title}
         messages={messages}
+        employeeName={data.employee.name}
+        employeeOccupationName={data.employee.occupationName}
         channelLabel={
           data.chat.externalChannelId === null ? "画面だけ" : "Slack"
         }
@@ -185,6 +188,7 @@ function ChatPageContent({
         body: string;
         createdAt: string;
         senderKind: "user" | "employee";
+        senderUserId: string | null;
       } | null;
     }[];
   }>(`/api/chats${employeeId ? `?employee=${employeeId}` : ""}`);
@@ -237,7 +241,25 @@ function ChatPageContent({
         </div>
       </PageHeading>
       <div className="grid min-w-0 gap-4 min-[700px]:grid-cols-[380px_minmax(0,1fr)]">
-        <ChatList items={list.data?.items ?? []} selectedChatId={selectedId} />
+        <ChatList
+          items={(list.data?.items ?? []).map((item) => ({
+            id: item.id,
+            title: item.title,
+            employeeId: item.employeeId,
+            employeeName: item.employeeName,
+            lastMessage: chatListLastMessageOf({
+              lastMessage: item.lastMessage,
+              actorId: actor.id,
+              actorName: actor.name,
+              employee: {
+                id: item.employeeId,
+                name: item.employeeName,
+                photoKey: null,
+              },
+            }),
+          }))}
+          selectedChatId={selectedId}
+        />
         {selectedId ? (
           <ChatConversationBody
             key={selectedId}

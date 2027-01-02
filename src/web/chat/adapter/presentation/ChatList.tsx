@@ -6,7 +6,7 @@ export type ChatListItem = {
   lastMessage: {
     body: string;
     createdAt: string;
-    senderKind: "user" | "employee";
+    speakerName: string;
   } | null;
 };
 
@@ -32,7 +32,12 @@ export function ChatList({
           <strong className="block truncate">{item.employeeName}</strong>
           <span className="block truncate text-sm">{item.title}</span>
           <span className="block truncate text-sm text-muted-foreground">
-            {item.lastMessage?.body ?? ""}
+            {item.lastMessage ? (
+              <>
+                <span>{item.lastMessage.speakerName}</span> ・{" "}
+                <span>{item.lastMessage.body}</span>
+              </>
+            ) : null}
           </span>
         </a>
       ))}
