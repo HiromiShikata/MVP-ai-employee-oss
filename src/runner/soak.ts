@@ -164,6 +164,17 @@ async function runSoak(
   };
 
   class SoakRunnerGateway extends InProcessRunnerGateway {
+    public override isAiCallAllowed(tenantId: string): Promise<boolean> {
+      return super.isAiCallAllowed(tenantId);
+    }
+
+    public override holdWorkingTaskForAiCostLimit(
+      tenantId: string,
+      employeeId: string,
+    ): Promise<void> {
+      return super.holdWorkingTaskForAiCostLimit(tenantId, employeeId);
+    }
+
     public override async claimNextTask(
       tenantId: string,
       employeeId: string,

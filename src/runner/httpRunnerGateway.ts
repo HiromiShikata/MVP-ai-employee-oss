@@ -65,6 +65,24 @@ export class HttpRunnerGateway implements RunnerGateway {
     return `/runner/tenants/${encodeURIComponent(tenantId)}`;
   }
 
+  public async isAiCallAllowed(tenantId: string): Promise<boolean> {
+    const body = await this.call<{ allowed: boolean }>(
+      "GET",
+      `${this.tenantPath(tenantId)}/ai-call-allowed`,
+    );
+    return body.allowed;
+  }
+
+  public async holdWorkingTaskForAiCostLimit(
+    tenantId: string,
+    employeeId: string,
+  ): Promise<void> {
+    await this.call(
+      "POST",
+      `${this.tenantPath(tenantId)}/employees/${encodeURIComponent(employeeId)}/hold-ai-cost-limit`,
+    );
+  }
+
   public async findEmployeeSelectedAiModel(
     tenantId: string,
     employeeId: string,

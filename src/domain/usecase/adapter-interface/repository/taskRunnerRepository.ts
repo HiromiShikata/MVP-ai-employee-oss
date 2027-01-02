@@ -80,9 +80,11 @@ export interface TaskRunnerRepository {
     employeeId: string,
   ): Promise<TaskRunnerEmployee | null>;
   findWorkingTask(tenantId: string, employeeId: string): Promise<Task | null>;
+  listCostLimitHeldTasks(tenantId: string, employeeId: string): Promise<Task[]>;
   listWaitingTasks(tenantId: string, employeeId: string): Promise<Task[]>;
   findTask(tenantId: string, taskId: string): Promise<Task | null>;
   saveTask(task: Task): Promise<void>;
+  sumRecordedAiCostYen(): Promise<number>;
   claimWaitingTask(task: Task): Promise<boolean>;
   listSteps(tenantId: string, taskId: string): Promise<TaskStep[]>;
   insertSteps(steps: TaskStep[]): Promise<void>;

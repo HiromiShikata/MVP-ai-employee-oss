@@ -16,6 +16,10 @@ import type { OperatorNoticeMailer } from "../../../../domain/usecase/adapter-in
 import type { TaskRepository } from "../../../../domain/usecase/adapter-interface/repository/taskRepository";
 import type { TaskRunnerRepository } from "../../../../domain/usecase/adapter-interface/repository/taskRunnerRepository";
 import {
+  aiCostLimitReachedNow,
+  holdWorkingTaskForAiCostLimit,
+} from "../../../../domain/usecase/aiCostLimitUseCase";
+import {
   OperatorConsultationAnswerUseCase,
   RUNNER_OPERATOR_ACTOR,
 } from "../../../../domain/usecase/operatorConsultationAnswerUseCase";
@@ -40,6 +44,7 @@ export type RunnerRouteDependencies = {
   newId: () => string;
   operatorNoticeMailer: OperatorNoticeMailer;
   operatorEmail: string | null;
+  aiCostLimitYen?: number | null;
 };
 
 const STATUS_OF_ERROR: Record<DomainErrorKind, number> = {
@@ -201,6 +206,17 @@ function matchPath(
 ): { name: string; params: string[] } | null {
   const routes: { method: string; pattern: RegExp; name: string }[] = [
     {
+      method: "GET",
+      pattern: /^\/runner\/tenants\/([^/]+)\/ai-call-allowed$/,
+      name: "aiCallAllowed",
+    },
+    {
+      method: "POST",
+      pattern:
+        /^\/runner\/tenants\/([^/]+)\/employees\/([^/]+)\/hold-ai-cost-limit$/,
+      name: "holdAiCostLimit",
+    },
+    {
       method: "POST",
       pattern: /^\/runner\/tenants\/([^/]+)\/employees\/([^/]+)\/claim$/,
       name: "claim",
@@ -324,9 +340,21 @@ export async function handleRunnerRoute(
     tenantBenefits: deps.repository,
     operatorNoticeMailer: deps.operatorNoticeMailer,
     operatorEmail: deps.operatorEmail,
+    aiCostLimitYen: deps.aiCostLimitYen,
   };
   try {
     switch (route.name) {
+      case "aiCallAllowed":
+        return responseJson(
+          { allowed: !(await aiCostLimitReachedNow(usecaseDependencies)) },
+          200,
+        );
+      case "holdAiCostLimit":
+        await holdWorkingTaskForAiCostLimit(usecaseDependencies, {
+          tenantId,
+          employeeId: secondId,
+        });
+        return responseJson({}, 200);
       case "employeeAiModel":
         return responseJson(
           {

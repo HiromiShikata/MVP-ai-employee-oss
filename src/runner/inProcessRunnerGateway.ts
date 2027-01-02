@@ -1,4 +1,8 @@
 import {
+  aiCostLimitReachedNow,
+  holdWorkingTaskForAiCostLimit,
+} from "@/domain/usecase/aiCostLimitUseCase";
+import {
   OperatorConsultationAnswerUseCase,
   RUNNER_OPERATOR_ACTOR,
 } from "@/domain/usecase/operatorConsultationAnswerUseCase";
@@ -21,6 +25,14 @@ export class InProcessRunnerGateway implements RunnerGateway {
 
   public claimNextTask(tenantId: string, employeeId: string) {
     return claimNextTask(this.deps, { tenantId, employeeId });
+  }
+
+  public async isAiCallAllowed(_tenantId: string): Promise<boolean> {
+    return !(await aiCostLimitReachedNow(this.deps));
+  }
+
+  public holdWorkingTaskForAiCostLimit(tenantId: string, employeeId: string) {
+    return holdWorkingTaskForAiCostLimit(this.deps, { tenantId, employeeId });
   }
 
   public findEmployeeSelectedAiModel(tenantId: string, employeeId: string) {

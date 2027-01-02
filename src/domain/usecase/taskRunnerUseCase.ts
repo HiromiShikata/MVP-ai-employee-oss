@@ -15,6 +15,7 @@ import {
 } from "../entity/taskStep";
 import type { TaskStepRun } from "../entity/taskStepRun";
 import type { TaskRunnerRepository } from "./adapter-interface/repository/taskRunnerRepository";
+import { aiCostLimitReachedNow } from "./aiCostLimitUseCase";
 import { raiseBenefitDeficitNoticeIfReached } from "./benefitDeficitNoticeUseCase";
 import type { TaskDependencies } from "./taskDependencies";
 import { taskQueueScheduleRefresh } from "./taskQueueScheduleUseCase";
@@ -30,6 +31,7 @@ export type TaskRunnerDependencies = {
   tenantBenefits: import("./adapter-interface/repository/tenantBenefitRepository").TenantBenefitRepository;
   operatorNoticeMailer: import("./adapter-interface/operatorNoticeMailer").OperatorNoticeMailer;
   operatorEmail: string | null;
+  aiCostLimitYen?: number | null;
 };
 
 export type ClaimedTask = { task: Task; steps: TaskStep[] };
@@ -49,12 +51,54 @@ export async function claimNextTask(
     input.tenantId,
     input.employeeId,
   );
+  const costLimitReached = await aiCostLimitReachedNow(deps);
   if (working) {
+    if (working.costLimitHeld) {
+      if (costLimitReached) return null;
+      const resumed: Task = {
+        ...working,
+        costLimitHeld: false,
+        status: working.startedAt ? "working" : "waiting",
+      };
+      await deps.repository.saveTask(resumed);
+      if (resumed.status === "waiting") return claimNextTask(deps, input);
+      return {
+        task: resumed,
+        steps: await deps.repository.listSteps(input.tenantId, resumed.id),
+      };
+    }
+    if (costLimitReached) {
+      await deps.repository.saveTask({ ...working, costLimitHeld: true });
+      return null;
+    }
     return {
       task: working,
       steps: await deps.repository.listSteps(input.tenantId, working.id),
     };
   }
+  const heldTasks = await deps.repository.listCostLimitHeldTasks(
+    input.tenantId,
+    input.employeeId,
+  );
+  if (heldTasks.length > 0) {
+    if (costLimitReached) return null;
+    const held = heldTasks[0];
+    if (held) {
+      const resumed: Task = {
+        ...held,
+        costLimitHeld: false,
+        status: held.startedAt ? "working" : "waiting",
+      };
+      await deps.repository.saveTask(resumed);
+      if (resumed.status === "working") {
+        return {
+          task: resumed,
+          steps: await deps.repository.listSteps(input.tenantId, resumed.id),
+        };
+      }
+    }
+  }
+  if (costLimitReached) return null;
   const next = (
     await deps.repository.listWaitingTasks(input.tenantId, input.employeeId)
   )[0];
@@ -65,6 +109,7 @@ export async function claimNextTask(
     ...next,
     status: "working",
     heldReason: null,
+    costLimitHeld: false,
     startedAt: next.startedAt ?? deps.now().toISOString(),
   };
   const taken = await deps.repository.claimWaitingTask(claimed);

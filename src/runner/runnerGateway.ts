@@ -33,6 +33,11 @@ export type RunnerReviewInput = {
 };
 
 export interface RunnerGateway {
+  isAiCallAllowed(tenantId: string): Promise<boolean>;
+  holdWorkingTaskForAiCostLimit(
+    tenantId: string,
+    employeeId: string,
+  ): Promise<void>;
   findEmployeeSelectedAiModel(
     tenantId: string,
     employeeId: string,

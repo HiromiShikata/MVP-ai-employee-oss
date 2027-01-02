@@ -8,6 +8,10 @@ import {
   dockerCommandExec,
 } from "@/adapter/workspace/dockerTaskWorkspace";
 import type { TaskWorkspaceFactory } from "@/domain/usecase/adapter-interface/taskWorkspace";
+import {
+  AiCostLimitedEmployeeAiModel,
+  AiCostLimitReachedError,
+} from "@/domain/usecase/aiCostLimitedEmployeeAiModel";
 import { employeeAiModelsFromEnvironment } from "./employeeAiModelsFromEnvironment";
 import {
   type EmployeeRunnerDependencies,
@@ -42,18 +46,37 @@ async function main(): Promise<void> {
   const prices = process.env.RUNNER_PRICES_PATH
     ? employeeAiPricesOf(process.env.RUNNER_PRICES_PATH)
     : {};
+  const gateway = new HttpRunnerGateway({
+    baseUrl: requiredEnv("RUNNER_BASE_URL"),
+    token: requiredEnv("RUNNER_TOKEN"),
+  });
+  const models = employeeAiModelsFromEnvironment(process.env, prices);
+  const limitedModels = Object.fromEntries(
+    Object.entries(models).map(([name, model]) => [
+      name,
+      new AiCostLimitedEmployeeAiModel({
+        inner: model,
+        isCallAllowed: () => gateway.isAiCallAllowed(tenantId),
+      }),
+    ]),
+  ) as unknown as typeof models;
   const dependencies: EmployeeRunnerDependencies = {
-    gateway: new HttpRunnerGateway({
-      baseUrl: requiredEnv("RUNNER_BASE_URL"),
-      token: requiredEnv("RUNNER_TOKEN"),
-    }),
-    models: employeeAiModelsFromEnvironment(process.env, prices),
+    gateway,
+    models: limitedModels,
     workspaces,
     pipelines,
     now: () => new Date(),
     log: (line) => console.error(line),
   };
-  const outcome = await runEmployeeLoop(dependencies, { tenantId, employeeId });
+  let outcome: Awaited<ReturnType<typeof runEmployeeLoop>>;
+  try {
+    outcome = await runEmployeeLoop(dependencies, { tenantId, employeeId });
+  } catch (error) {
+    if (!(error instanceof AiCostLimitReachedError)) throw error;
+    await gateway.holdWorkingTaskForAiCostLimit(tenantId, employeeId);
+    dependencies.log("AI cost limit reached; working task held");
+    return;
+  }
   console.log(JSON.stringify(outcome));
 }
 

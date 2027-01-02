@@ -53,14 +53,18 @@ import { D1UserInvitationRepository } from "../adapter/repository/d1/d1UserInvit
 import { D1UserNotificationRepository } from "../adapter/repository/d1/d1UserNotificationRepository";
 import { D1UserRepository } from "../adapter/repository/d1/d1UserRepository";
 import { WebCryptoTwoFactorSecretSealer } from "../adapter/twoFactorSecretSealer";
+import { parseAiCostLimitYen } from "../domain/entity/aiCostLimit";
 import { DomainError } from "../domain/entity/domainError";
 import type { Mailer } from "../domain/usecase/adapter-interface/mailer";
+import { AiCostLimitedEmployeeAiModel } from "../domain/usecase/aiCostLimitedEmployeeAiModel";
+import { aiCostLimitReachedNow } from "../domain/usecase/aiCostLimitUseCase";
 import type { ChatDependencies } from "../domain/usecase/chatDependencies";
 import type { Dependencies } from "../domain/usecase/dependencies";
 import { employeeChatBackfill } from "../domain/usecase/employeeChatBackfillUseCase";
 import { employeeChatTaskStarterOf } from "../domain/usecase/employeeChatTaskStarter";
 import { employeeWorkExpiredDelete } from "../domain/usecase/employeeContractUseCase";
 import { answerPendingOperatorConsultations } from "../domain/usecase/operatorConsultationReplyUseCase";
+import type { TaskRunnerDependencies } from "../domain/usecase/taskRunnerUseCase";
 import { employeeAiModelFromEnvironment } from "./employeeAiModelFromEnvironment";
 
 export interface Env {
@@ -88,6 +92,7 @@ export interface Env {
   ANTHROPIC_BASE_URL?: string;
   EMPLOYEE_AI_PRICES?: string;
   CHAT_ENABLED?: string;
+  AI_COST_LIMIT_YEN?: string;
 }
 
 function mailerOf(
@@ -115,7 +120,7 @@ function mailerOf(
 export function dependenciesOf(env: Env, origin: string): Dependencies {
   const taskRunnerRepository = new D1TaskRunnerRepository(env.DB);
   const tasks = new D1TaskRepository(env.DB);
-  const taskRunner = {
+  const taskRunner: TaskRunnerDependencies = {
     repository: taskRunnerRepository,
     tasks,
     now: () => new Date(),
@@ -123,6 +128,7 @@ export function dependenciesOf(env: Env, origin: string): Dependencies {
     tenantBenefits: taskRunnerRepository,
     operatorNoticeMailer: mailerOf(env),
     operatorEmail: env.OPERATOR_EMAIL ?? null,
+    aiCostLimitYen: parseAiCostLimitYen(env.AI_COST_LIMIT_YEN),
   };
   const dependencies: Omit<Dependencies, "chat"> = {
     users: new D1UserRepository(env.DB),
@@ -175,14 +181,21 @@ export function dependenciesOf(env: Env, origin: string): Dependencies {
   return {
     ...dependencies,
     chat: {
-      ...chatDependenciesOf(env),
+      ...chatDependenciesOf(env, taskRunner),
       taskStarter: employeeChatTaskStarterOf(dependencies),
     },
   };
 }
 
-function chatDependenciesOf(env: Env): Omit<ChatDependencies, "taskStarter"> {
+function chatDependenciesOf(
+  env: Env,
+  taskRunner: TaskRunnerDependencies,
+): Omit<ChatDependencies, "taskStarter"> {
   const ai = employeeAiModelFromEnvironment(env);
+  const model = new AiCostLimitedEmployeeAiModel({
+    inner: ai.model,
+    isCallAllowed: async () => !(await aiCostLimitReachedNow(taskRunner)),
+  });
   return {
     chats: new D1EmployeeChatRepository(env.DB),
     chatMessages: new D1EmployeeChatMessageRepository(env.DB),
@@ -205,7 +218,7 @@ function chatDependenciesOf(env: Env): Omit<ChatDependencies, "taskStarter"> {
       env.EXTERNAL_SERVICE_TOKEN_KEY,
     ),
     replyWriter: env.EMPLOYEE_AI_PROVIDER
-      ? new AiModelEmployeeChatReplyWriter(ai.model, ai.modelName)
+      ? new AiModelEmployeeChatReplyWriter(model, ai.modelName)
       : new UnavailableEmployeeChatReplyWriter(),
     slackSigningSecret: env.SLACK_SIGNING_SECRET ?? null,
   };
@@ -216,9 +229,14 @@ const OPERATOR_CONSULTATION_REPLY_CRON = "* * * * *";
 
 async function answerOperatorConsultations(env: Env): Promise<void> {
   const ai = employeeAiModelFromEnvironment(env);
+  const taskRunner = dependenciesOf(env, "").taskRunner;
+  if (!taskRunner) throw new Error("task runner dependencies are unavailable");
   await answerPendingOperatorConsultations({
     repository: new D1TaskRunnerRepository(env.DB),
-    model: ai.model,
+    model: new AiCostLimitedEmployeeAiModel({
+      inner: ai.model,
+      isCallAllowed: async () => !(await aiCostLimitReachedNow(taskRunner)),
+    }),
     modelName: ai.modelName,
     now: () => new Date(),
     newId: () => crypto.randomUUID(),
@@ -333,6 +351,7 @@ export async function handleRequest(
       newId: () => crypto.randomUUID(),
       operatorNoticeMailer: mailerOf(env),
       operatorEmail: env.OPERATOR_EMAIL ?? null,
+      aiCostLimitYen: parseAiCostLimitYen(env.AI_COST_LIMIT_YEN),
     });
     if (runnerResponse) return runnerResponse;
   }

@@ -20,9 +20,12 @@ const STATUS_LABELS: Record<Exclude<TaskStatus, "held">, string> = {
 };
 
 export function taskStatusLabelOf(
-  task: Pick<Task, "status" | "heldReason">,
+  task: Pick<Task, "status" | "heldReason" | "costLimitHeld">,
 ): string {
   if (task.status === "held") {
+    if (task.costLimitHeld === true) {
+      return "作業が一時的に待っています";
+    }
     return task.heldReason
       ? HELD_REASON_LABELS[task.heldReason]
       : "止まっている";

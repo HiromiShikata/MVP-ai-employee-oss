@@ -26,6 +26,7 @@ export type Task = {
   body: string;
   status: TaskStatus;
   heldReason: TaskHeldReason | null;
+  costLimitHeld?: boolean;
   operatorGuided?: boolean;
   estimatedMinutes?: number | null;
   estimatedFinishAt?: string | null;

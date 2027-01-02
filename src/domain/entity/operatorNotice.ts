@@ -1,4 +1,7 @@
-export const OPERATOR_NOTICE_KINDS = ["benefitDeficitReached"] as const;
+export const OPERATOR_NOTICE_KINDS = [
+  "benefitDeficitReached",
+  "aiCostLimitReached",
+] as const;
 
 export type OperatorNoticeKind = (typeof OPERATOR_NOTICE_KINDS)[number];
 
