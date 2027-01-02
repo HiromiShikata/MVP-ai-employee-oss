@@ -5,8 +5,8 @@ import type {
   EmployeeAiRequest,
 } from "./adapter-interface/employeeAiModel";
 import {
-  AiCostLimitReachedError,
   AiCostLimitedEmployeeAiModel,
+  AiCostLimitReachedError,
 } from "./aiCostLimitedEmployeeAiModel";
 
 const request: EmployeeAiRequest = {

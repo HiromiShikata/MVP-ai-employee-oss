@@ -17,15 +17,18 @@ describe("parseAiCostLimitYen", () => {
     { raw: "-1", expectedError: true },
     { raw: "1.5", expectedError: true },
     { raw: "yen", expectedError: true },
-  ])("parses $raw as the configured limit", ({ raw, expected, expectedError }) => {
-    if (expectedError) {
-      expect(() => parseAiCostLimitYen(raw)).toThrow(
-        new RegExp(AI_COST_LIMIT_ENV_NAME),
-      );
-    } else {
-      expect(parseAiCostLimitYen(raw)).toBe(expected ?? null);
-    }
-  });
+  ])(
+    "parses $raw as the configured limit",
+    ({ raw, expected, expectedError }) => {
+      if (expectedError) {
+        expect(() => parseAiCostLimitYen(raw)).toThrow(
+          new RegExp(AI_COST_LIMIT_ENV_NAME),
+        );
+      } else {
+        expect(parseAiCostLimitYen(raw)).toBe(expected ?? null);
+      }
+    },
+  );
 });
 
 describe("isAiCostLimitReached", () => {
