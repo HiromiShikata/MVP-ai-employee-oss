@@ -46,6 +46,11 @@ export interface RunnerGateway {
     employeeId: string,
   ): Promise<RunnerClaimedTask | null>;
   findTask(tenantId: string, taskId: string): Promise<Task | null>;
+  setTaskType(input: {
+    tenantId: string;
+    taskId: string;
+    taskTypeId: string;
+  }): Promise<void>;
   planTaskSteps(input: {
     tenantId: string;
     taskId: string;

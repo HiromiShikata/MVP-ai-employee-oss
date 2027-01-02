@@ -226,6 +226,11 @@ function matchPath(
       name: "planSteps",
     },
     {
+      method: "PUT",
+      pattern: /^\/runner\/tenants\/([^/]+)\/tasks\/([^/]+)\/type$/,
+      name: "setTaskType",
+    },
+    {
       method: "GET",
       pattern: /^\/runner\/tenants\/([^/]+)\/tasks\/([^/]+)\/steps$/,
       name: "listSteps",
@@ -370,6 +375,15 @@ export async function handleRunnerRoute(
           throw new DomainError("not_found", "仕事が見つかりません");
         }
         return responseJson({ task }, 200);
+      }
+      case "setTaskType": {
+        const body = await readObject(request);
+        await deps.repository.setTaskType(
+          tenantId,
+          secondId,
+          stringOf(body, "taskTypeId"),
+        );
+        return responseJson({}, 200);
       }
       case "planSteps": {
         const body = await readObject(request);

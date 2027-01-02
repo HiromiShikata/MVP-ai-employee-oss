@@ -123,6 +123,33 @@ describe("handleRunnerRoute", () => {
     expect(body.task).toMatchObject({ id: "task-1", status: "working" });
   });
 
+  it("sets a task type only for the requested tenant", async () => {
+    const { dependencies, repository } = setup();
+    const response = await handleRunnerRoute(
+      request(`/runner/tenants/${tenantId}/tasks/task-1/type`, {
+        method: "PUT",
+        body: { taskTypeId: "accounting-receipt-invoice-entry" },
+      }),
+      dependencies,
+    );
+
+    expect(response?.status).toBe(200);
+    expect(repository.tasks.get("task-1")?.taskTypeId).toBe(
+      "accounting-receipt-invoice-entry",
+    );
+    const otherTenantResponse = await handleRunnerRoute(
+      request("/runner/tenants/tenant-b/tasks/task-1/type", {
+        method: "PUT",
+        body: { taskTypeId: "other-task-type" },
+      }),
+      dependencies,
+    );
+    expect(otherTenantResponse?.status).toBe(200);
+    expect(repository.tasks.get("task-1")?.taskTypeId).toBe(
+      "accounting-receipt-invoice-entry",
+    );
+  });
+
   it("answers 404 for an employee of another tenant", async () => {
     const { dependencies } = setup();
     const response = await handleRunnerRoute(

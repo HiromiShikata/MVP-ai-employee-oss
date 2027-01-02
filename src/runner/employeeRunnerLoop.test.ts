@@ -229,6 +229,53 @@ describe("runEmployeeLoop with a task that has no task type", () => {
     expect(world.repository.consultations).toEqual([]);
   });
 
+  it("persists the selected task type before a held task is resumed", async () => {
+    let returnValidDeliverable = false;
+    const world = buildOfficeWorld(
+      () => JSON.stringify({ taskTypeId: officeTaskTypeId }),
+      () =>
+        returnValidDeliverable
+          ? JSON.stringify({
+              deliverable: "| item | amount |\n| --- | --- |\n| a | 1 |",
+              findings: [],
+            })
+          : "{}",
+    );
+
+    const firstOutcome = await runEmployeeLoop(world.dependencies, {
+      tenantId,
+      employeeId,
+    });
+
+    expect(firstOutcome).toEqual({ delivered: [], held: ["task-1"] });
+    expect(world.repository.tasks.get("task-1")?.taskTypeId).toBe(
+      officeTaskTypeId,
+    );
+
+    const heldTask = world.repository.tasks.get("task-1");
+    if (!heldTask) throw new Error("held task is missing");
+    world.repository.tasks.set("task-1", {
+      ...heldTask,
+      status: "waiting",
+      heldReason: null,
+    });
+    world.repository.steps.clear();
+    returnValidDeliverable = true;
+
+    const secondCallStart = world.calls.length;
+    const secondOutcome = await runEmployeeLoop(world.dependencies, {
+      tenantId,
+      employeeId,
+    });
+
+    expect(secondOutcome).toEqual({ delivered: ["task-1"], held: [] });
+    expect(
+      world.calls
+        .slice(secondCallStart)
+        .some((call) => call.purpose === "plan"),
+    ).toBe(false);
+  });
+
   it("raises an operator consultation when no task type of the role matches", async () => {
     const world = buildOfficeWorld(
       () => JSON.stringify({ taskTypeId: null }),

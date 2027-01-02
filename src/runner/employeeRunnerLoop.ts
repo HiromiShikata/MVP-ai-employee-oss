@@ -182,6 +182,11 @@ async function workOnTask(
       );
       return "held";
     }
+    await deps.gateway.setTaskType({
+      tenantId,
+      taskId: claimedTask.id,
+      taskTypeId: chosenTaskTypeId,
+    });
     return workOnTask(deps, tenantId, {
       ...claimedTask,
       taskTypeId: chosenTaskTypeId,

@@ -38,6 +38,14 @@ export class InProcessRunnerGateway implements RunnerGateway {
     return this.deps.repository.findTask(tenantId, taskId);
   }
 
+  public async setTaskType(input: Parameters<RunnerGateway["setTaskType"]>[0]) {
+    return this.deps.repository.setTaskType(
+      input.tenantId,
+      input.taskId,
+      input.taskTypeId,
+    );
+  }
+
   public planTaskSteps(input: Parameters<RunnerGateway["planTaskSteps"]>[0]) {
     return planTaskSteps(this.deps, input);
   }

@@ -40,7 +40,7 @@ export class HttpRunnerGateway implements RunnerGateway {
   }
 
   private async call<T>(
-    method: "GET" | "POST",
+    method: "GET" | "POST" | "PUT",
     path: string,
     body?: unknown,
   ): Promise<T> {
@@ -109,6 +109,18 @@ export class HttpRunnerGateway implements RunnerGateway {
       `${this.tenantPath(tenantId)}/tasks/${encodeURIComponent(taskId)}`,
     );
     return body.task;
+  }
+
+  public async setTaskType(input: {
+    tenantId: string;
+    taskId: string;
+    taskTypeId: string;
+  }): Promise<void> {
+    await this.call<unknown>(
+      "PUT",
+      `${this.tenantPath(input.tenantId)}/tasks/${encodeURIComponent(input.taskId)}/type`,
+      { taskTypeId: input.taskTypeId },
+    );
   }
 
   public async planTaskSteps(input: {

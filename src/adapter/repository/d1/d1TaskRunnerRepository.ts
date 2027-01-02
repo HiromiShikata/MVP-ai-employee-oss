@@ -242,6 +242,19 @@ export class D1TaskRunnerRepository
     return row ? taskOf(row) : null;
   }
 
+  public async setTaskType(
+    tenantId: string,
+    taskId: string,
+    taskTypeId: string,
+  ): Promise<void> {
+    await this.database
+      .prepare(
+        "UPDATE tasks SET task_type_id = ? WHERE tenant_id = ? AND id = ?",
+      )
+      .bind(taskTypeId, tenantId, taskId)
+      .run();
+  }
+
   public async claimWaitingTask(task: Task): Promise<boolean> {
     try {
       const result = await this.database

@@ -86,6 +86,11 @@ export interface TaskRunnerRepository {
   findWorkingTask(tenantId: string, employeeId: string): Promise<Task | null>;
   listWaitingTasks(tenantId: string, employeeId: string): Promise<Task[]>;
   findTask(tenantId: string, taskId: string): Promise<Task | null>;
+  setTaskType(
+    tenantId: string,
+    taskId: string,
+    taskTypeId: string,
+  ): Promise<void>;
   saveTask(task: Task): Promise<void>;
   claimWaitingTask(task: Task): Promise<boolean>;
   listSteps(tenantId: string, taskId: string): Promise<TaskStep[]>;

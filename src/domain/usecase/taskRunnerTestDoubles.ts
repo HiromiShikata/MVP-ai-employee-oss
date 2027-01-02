@@ -128,6 +128,17 @@ export class InMemoryTaskRunnerRepository implements TaskRunnerRepository {
     return task && task.tenantId === tenantId ? structuredClone(task) : null;
   }
 
+  public async setTaskType(
+    tenantId: string,
+    taskId: string,
+    taskTypeId: string,
+  ): Promise<void> {
+    const task = this.tasks.get(taskId);
+    if (task?.tenantId === tenantId) {
+      this.tasks.set(taskId, structuredClone({ ...task, taskTypeId }));
+    }
+  }
+
   public async claimWaitingTask(task: Task): Promise<boolean> {
     const current = this.tasks.get(task.id);
     if (
