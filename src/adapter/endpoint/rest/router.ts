@@ -473,7 +473,7 @@ export const PROTECTED_ROUTES: ProtectedRoute[] = [
         limit: Number(url.searchParams.get("limit") ?? 100),
         offset: Number(url.searchParams.get("offset") ?? 0),
       });
-      return responseJson({ ...result, items: [...result.items].reverse() });
+      return responseJson(result);
     },
   },
   {
