@@ -55,10 +55,10 @@ Local check of the runner, with `wrangler dev` and the local Docker container:
 npm run db:migrate:local
 npm run build
 SEED_PASSWORD='<8 characters or more>' SEED_OWNER_EMAIL='<Owner email address>' SEED_SUPER_ADMIN_EMAIL='<SuperAdmin email address>' npm run seed:local
-SEED_PASSWORD='<the same password>' node scripts/employeeRunnerLocalCheck.ts
+SEED_PASSWORD='<the same password>' node scripts/employeeRunnerLocalCheck.ts <resume|one-task-at-a-time|flag-off>
 ```
 
-The check sends work to two employees, stops the server while both are inside a step, restarts it, and confirms that each task continues after a finished step, that one employee never runs two tasks at once, that the next task starts within one minute, and that the task container has no internet access and no key. It uses the `scripted` provider, which calls no paid API.
+Each scenario starts its own `wrangler dev` server, so they can run in parallel. The `resume` scenario sends work to two employees, stops the server while both are inside a step, restarts it, and confirms that each task continues after a finished step, that one employee never runs two tasks at once, that the next task starts within one minute, and that the two employees' work overlapped. The `one-task-at-a-time` scenario gives one employee two tasks without a stop and confirms the one-at-a-time and one-minute rules. The `flag-off` scenario, with `EMPLOYEE_RUNNER_WAKE_ENABLED` set to `false`, creates a task and confirms that no step of it runs. The check does not test network isolation or keys in the task container; `enableInternet: false` is set in code. The scenarios use the `scripted` provider, which calls no paid API.
 
 ## Screens
 

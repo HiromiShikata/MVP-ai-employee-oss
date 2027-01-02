@@ -18,6 +18,7 @@ const SCRIPTED_WORK_DELAY_MS = 10000;
 const RUNNER_WATCHDOG_MS = 4000;
 const WAIT_LIMIT_MS = 300_000;
 const NEXT_TASK_LIMIT_MS = 60_000;
+const FLAG_OFF_OBSERVE_MS = 70_000;
 const SERVER_READY_LIMIT_MS = 600_000;
 const POLL_INTERVAL_MS = 1000;
 const FAST_POLL_INTERVAL_MS = 100;
@@ -129,7 +130,7 @@ function ensureCheckEmployee(employeeId: string, name: string): void {
   );
 }
 
-function startServer(logPath: string): ChildProcess {
+function startServer(logPath: string, wakeEnabled: boolean): ChildProcess {
   const logFile = openSync(logPath, "a");
   return spawn(
     "npx",
@@ -147,7 +148,7 @@ function startServer(logPath: string): ChildProcess {
       "--var",
       `RUNNER_WATCHDOG_MS:${RUNNER_WATCHDOG_MS}`,
       "--var",
-      "EMPLOYEE_RUNNER_WAKE_ENABLED:true",
+      `EMPLOYEE_RUNNER_WAKE_ENABLED:${wakeEnabled}`,
       "--port",
       String(PORT),
     ],
@@ -304,6 +305,83 @@ function intervalsOverlap(left: StepRun, right: StepRun, now: number): boolean {
   return leftStart < rightEnd && rightStart < leftEnd;
 }
 
+function sameEmployeeChecksOf(
+  runs: StepRun[],
+  firstTaskId: string,
+  followUpTaskId: string,
+  now: number,
+): Check[] {
+  const firstRuns = runs.filter((run) => run.taskId === firstTaskId);
+  const followUpRuns = runs.filter((run) => run.taskId === followUpTaskId);
+  const firstFinished = firstRuns.every((run) => run.endedAt !== null);
+  const firstEndMs = Math.max(
+    ...firstRuns.map((run) => Date.parse(run.endedAt ?? run.startedAt)),
+  );
+  const followUpStartMs = Math.min(
+    ...followUpRuns.map((run) => Date.parse(run.startedAt)),
+  );
+  const gapMs = followUpStartMs - firstEndMs;
+  const sameEmployeeOverlap = firstRuns.some((left) =>
+    followUpRuns.some((right) => intervalsOverlap(left, right, now)),
+  );
+  return [
+    {
+      name: "the two tasks of one employee never ran at the same time",
+      passed: followUpRuns.length > 0 && !sameEmployeeOverlap,
+      detail: `firstRuns=${firstRuns.length} followUpRuns=${followUpRuns.length}`,
+    },
+    {
+      name: "the next task of one employee started within one minute of the previous end",
+      passed:
+        firstFinished &&
+        followUpRuns.length > 0 &&
+        gapMs >= 0 &&
+        gapMs <= NEXT_TASK_LIMIT_MS,
+      detail: `gapMs=${gapMs} limitMs=${NEXT_TASK_LIMIT_MS}`,
+    },
+  ];
+}
+
+function oneTaskAtATimeChecks(input: {
+  taskIds: [string, string];
+  statuses: string[];
+  runs: StepRun[];
+}): Check[] {
+  const [firstTaskId, followUpTaskId] = input.taskIds;
+  return [
+    {
+      name: "every task reached delivered",
+      passed: input.statuses.every((status) => status === DELIVERED_STATUS),
+      detail: `statuses=${input.statuses.join(",")}`,
+    },
+    ...sameEmployeeChecksOf(
+      input.runs,
+      firstTaskId,
+      followUpTaskId,
+      Date.now(),
+    ),
+  ];
+}
+
+function flagOffChecks(input: {
+  statusAtCreate: string;
+  statusAfterWait: string;
+  stepRunCount: number;
+}): Check[] {
+  return [
+    {
+      name: "with the setting off the task stays as it was created",
+      passed: input.statusAfterWait === input.statusAtCreate,
+      detail: `statusAtCreate=${input.statusAtCreate} statusAfterWait=${input.statusAfterWait} waitMs=${FLAG_OFF_OBSERVE_MS}`,
+    },
+    {
+      name: "with the setting off no step of the task runs",
+      passed: input.stepRunCount === 0,
+      detail: `stepRuns=${input.stepRunCount}`,
+    },
+  ];
+}
+
 function runChecks(input: {
   taskIds: string[];
   sameEmployeeTaskIds: [string, string];
@@ -353,19 +431,6 @@ function runChecks(input: {
   );
 
   const [firstTaskId, followUpTaskId] = input.sameEmployeeTaskIds;
-  const firstRuns = runsAfter.filter((run) => run.taskId === firstTaskId);
-  const followUpRuns = runsAfter.filter((run) => run.taskId === followUpTaskId);
-  const firstFinished = firstRuns.every((run) => run.endedAt !== null);
-  const firstEndMs = Math.max(
-    ...firstRuns.map((run) => Date.parse(run.endedAt ?? run.startedAt)),
-  );
-  const followUpStartMs = Math.min(
-    ...followUpRuns.map((run) => Date.parse(run.startedAt)),
-  );
-  const gapMs = followUpStartMs - firstEndMs;
-  const sameEmployeeOverlap = firstRuns.some((left) =>
-    followUpRuns.some((right) => intervalsOverlap(left, right, now)),
-  );
 
   return [
     {
@@ -393,20 +458,7 @@ function runChecks(input: {
       passed: resumedAfterRestart,
       detail: `killedAt=${input.killedAt} unfinishedAtKill=${JSON.stringify(input.unfinishedAtKill)}`,
     },
-    {
-      name: "the two tasks of one employee never ran at the same time",
-      passed: followUpRuns.length > 0 && !sameEmployeeOverlap,
-      detail: `firstRuns=${firstRuns.length} followUpRuns=${followUpRuns.length}`,
-    },
-    {
-      name: "the next task of one employee started within one minute of the previous end",
-      passed:
-        firstFinished &&
-        followUpRuns.length > 0 &&
-        gapMs >= 0 &&
-        gapMs <= NEXT_TASK_LIMIT_MS,
-      detail: `gapMs=${gapMs} limitMs=${NEXT_TASK_LIMIT_MS}`,
-    },
+    ...sameEmployeeChecksOf(runsAfter, firstTaskId, followUpTaskId, now),
     {
       name: "work of the two employees overlapped in time",
       passed: overlapping,
@@ -424,16 +476,88 @@ function unfinishedTaskIdsOf(taskIds: string[]): string[] {
     .map((row) => String(row.taskId));
 }
 
+const SCENARIOS = ["resume", "one-task-at-a-time", "flag-off"] as const;
+type Scenario = (typeof SCENARIOS)[number];
+
+function scenarioOf(argument: string | undefined): Scenario {
+  const found = SCENARIOS.find((scenario) => scenario === argument);
+  if (found === undefined) {
+    throw new Error(
+      `usage: node scripts/employeeRunnerLocalCheck.ts <${SCENARIOS.join("|")}>`,
+    );
+  }
+  return found;
+}
+
+function finish(
+  checks: Check[],
+  logDirectory: string,
+  summary: Record<string, unknown>,
+): void {
+  const failed = checks.filter((check) => !check.passed);
+  console.log(JSON.stringify({ ...summary, checks }, null, 2));
+  if (failed.length > 0) {
+    console.error(`FAILED: ${failed.map((check) => check.name).join("; ")}`);
+    console.error(`logs kept at ${logDirectory}`);
+    process.exitCode = 1;
+    return;
+  }
+  rmSync(logDirectory, { recursive: true, force: true });
+  console.log("PASSED: all local checks");
+}
+
 async function main(): Promise<void> {
+  const scenario = scenarioOf(process.argv[2]);
   const password = requiredEnv("SEED_PASSWORD");
   const logDirectory = mkdtempSync(join(tmpdir(), "employee-runner-check-"));
   const logPath = join(logDirectory, "wrangler-dev.log");
-  let server = startServer(logPath);
+  let server = startServer(logPath, scenario !== "flag-off");
   try {
     ensureCheckEmployee(FIRST_EMPLOYEE_ID, "AI employee 1");
     ensureCheckEmployee(SECOND_EMPLOYEE_ID, "AI employee 2");
     await waitForServer(password);
     let cookie = await login(password);
+    if (scenario === "flag-off") {
+      const taskId = await createTask(
+        cookie,
+        FIRST_EMPLOYEE_ID,
+        "Sort the first list",
+      );
+      const statusAtCreate = await taskStatus(cookie, taskId);
+      await sleep(FLAG_OFF_OBSERVE_MS);
+      const checks = flagOffChecks({
+        statusAtCreate,
+        statusAfterWait: await taskStatus(cookie, taskId),
+        stepRunCount: stepRunsOf([taskId]).length,
+      });
+      finish(checks, logDirectory, { taskIds: [taskId] });
+      return;
+    }
+    if (scenario === "one-task-at-a-time") {
+      const firstTaskId = await createTask(
+        cookie,
+        FIRST_EMPLOYEE_ID,
+        "Sort the first list",
+      );
+      const followUpTaskId = await createTask(
+        cookie,
+        FIRST_EMPLOYEE_ID,
+        "Sort the first list again",
+      );
+      const statuses = [
+        await waitForDelivered(cookie, firstTaskId),
+        await waitForDelivered(cookie, followUpTaskId),
+      ];
+      const checks = oneTaskAtATimeChecks({
+        taskIds: [firstTaskId, followUpTaskId],
+        statuses,
+        runs: stepRunsOf([firstTaskId, followUpTaskId]),
+      });
+      finish(checks, logDirectory, {
+        taskIds: [firstTaskId, followUpTaskId],
+      });
+      return;
+    }
     const firstEmployeeTaskId = await createTask(
       cookie,
       FIRST_EMPLOYEE_ID,
@@ -460,7 +584,7 @@ async function main(): Promise<void> {
     stopServer(server);
     await sleep(2000);
 
-    server = startServer(logPath);
+    server = startServer(logPath, true);
     await waitForServer(password);
     cookie = await login(password);
     const statuses: string[] = [];
@@ -478,16 +602,7 @@ async function main(): Promise<void> {
       killedAt,
       statuses,
     });
-    const failed = checks.filter((check) => !check.passed);
-    console.log(JSON.stringify({ taskIds, checks }, null, 2));
-    if (failed.length > 0) {
-      console.error(`FAILED: ${failed.map((check) => check.name).join("; ")}`);
-      console.error(`logs kept at ${logDirectory}`);
-      process.exitCode = 1;
-      return;
-    }
-    rmSync(logDirectory, { recursive: true, force: true });
-    console.log("PASSED: all local checks");
+    finish(checks, logDirectory, { taskIds });
   } finally {
     stopServer(server);
   }

@@ -1,0 +1,62 @@
+name: Employee runner local check
+
+on:
+  pull_request:
+
+concurrency:
+  group: employee-runner-local-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    outputs:
+      run: ${{ steps.detect.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Detect changes the local check covers
+        id: detect
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git diff --name-only "origin/$BASE_REF...HEAD" > changed-files
+          if grep -Eq '^(src/|container/|migrations/|scripts/(employeeRunnerLocalCheck|seedLocal)\.ts$|index\.html$|vite\.config\.ts$|tsconfig\.(web|worker)\.json$|wrangler(\.local)?\.jsonc$|package(-lock)?\.json$|\.github/workflows/employee-runner-local-check\.yml$)' changed-files; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  local-check:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [resume, one-task-at-a-time, flag-off]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:migrate:local
+      - run: npm run build
+      - name: Create the local seed password for this run
+        run: |
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "SEED_PASSWORD=$password" >> "$GITHUB_ENV"
+      - run: npm run seed:local
+        env:
+          SEED_OWNER_EMAIL: owner@example.test
+          SEED_SUPER_ADMIN_EMAIL: admin@example.test
+      - name: Run the scenario
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: node scripts/employeeRunnerLocalCheck.ts "$SCENARIO"
